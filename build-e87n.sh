@@ -63,8 +63,7 @@ for package in \
 	luci-app-display \
 	luci-app-openclash \
 	openclash-core-meta \
-	luci-app-adguard-home \
-	homebox; do
+	luci-app-adguard-home; do
 	if [[ ! -f "$ROOT_DIR/package/$package/Makefile" ]]; then
 		echo "Missing integrated OpenWrt package: $package" >&2
 		exit 1
@@ -77,12 +76,17 @@ chmod 0755 \
 	"$SOURCE_DIR/package/luci-app-fanctrol/root/etc/uci-defaults/99-fancontrol-config" \
 	"$SOURCE_DIR/package/luci-app-display/root/etc/init.d/display-control" \
 	"$SOURCE_DIR/package/luci-app-display/root/usr/sbin/display-control" \
-	"$SOURCE_DIR/package/luci-app-display/root/usr/sbin/display"
+	"$SOURCE_DIR/package/luci-app-display/root/usr/sbin/display" \
+	"$SOURCE_DIR/package/luci-app-adguard-home/root/etc/init.d/AdGuardHome" \
+	"$SOURCE_DIR/package/luci-app-adguard-home/root/etc/uci-defaults/40_luci-AdGuardHome" \
+	"$SOURCE_DIR/package/luci-app-adguard-home/root/usr/share/AdGuardHome/"*.sh
 
 # 5. 合入自定义文件覆盖目录
 mkdir -p "$SOURCE_DIR/files"
 cp -a "$ROOT_DIR/board/files/." "$SOURCE_DIR/files/"
-chmod 0755 files/etc/uci-defaults/*
+if [[ -d "$SOURCE_DIR/files/etc/uci-defaults" ]]; then
+	chmod 0755 "$SOURCE_DIR/files/etc/uci-defaults/"*
+fi
 
 # 6. 更新 feeds、校验集成配置并生成 .config
 cd "$SOURCE_DIR"
@@ -102,7 +106,6 @@ for package in \
 	luci-app-openclash \
 	openclash-core-meta \
 	luci-app-adguard-home \
-	homebox \
 	luci-theme-footstrap \
 	kmod-backlight-pwm \
 	kmod-fb-tft-nv3007 \

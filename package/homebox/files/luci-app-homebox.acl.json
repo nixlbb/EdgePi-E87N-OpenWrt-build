@@ -1,8 +1,0 @@
-{
-	"luci-app-homebox": {
-		"description": "Allow reading HomeBox port configuration",
-		"read": {
-			"uci": [ "homebox" ]
-		}
-	}
-}

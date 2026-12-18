@@ -18,7 +18,6 @@
 ### 软件包与权限（`package/`）
 仓库内置以下 OpenWrt 软件包源码，并在执行 feeds 更新、配置和编译前叠加到官方 OpenWrt 源码树中：
 - `luci-app-display`、`luci-app-fanctrol` 及其依赖的 `fancontrol` 守护进程。
-- `homebox`（v0.1.3 内网测速工具，内置 `homebox-linux-arm64-musl` 预编译二进制及自适应 IP/端口的 LuCI 页面）。
 
 `build-e87n.sh` 在拷贝软件包后会自动为 `fancontrol` 和 `display-control` 等脚本及二进制文件恢复 `0755` 可执行权限，避免因跨平台上传或编辑导致权限丢失。
 
