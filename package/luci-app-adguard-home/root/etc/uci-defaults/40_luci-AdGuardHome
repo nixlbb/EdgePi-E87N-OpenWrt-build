@@ -1,0 +1,26 @@
+#!/bin/sh
+chmod +x /etc/init.d/AdGuardHome
+uci -q batch <<-EOF >/dev/null 2>&1
+	delete ucitrack.@AdGuardHome[-1]
+	add ucitrack AdGuardHome
+	set ucitrack.@AdGuardHome[-1].init=AdGuardHome
+	commit ucitrack
+	delete AdGuardHome.AdGuardHome.ucitracktest
+EOF
+
+# ---------------------------------------------------------------------------
+# 升级迁移：/etc/config/AdGuardHome 是 conffile，从旧版（纯 Lua 版）升级时
+# apk/opkg 会保留旧文件（并在旁边生成 .apk-new），新版依赖的选项不会自动出现。
+# 缺少 update_url 会让「更新内核」拼出空链接直接失败，这里只补缺失项，不覆盖已有值。
+# ---------------------------------------------------------------------------
+uci -q get AdGuardHome.AdGuardHome.core_version >/dev/null 2>&1 || \
+	uci set AdGuardHome.AdGuardHome.core_version='latest'
+uci -q get AdGuardHome.AdGuardHome.waitonboot >/dev/null 2>&1 || \
+	uci set AdGuardHome.AdGuardHome.waitonboot='1'
+uci -q get AdGuardHome.AdGuardHome.update_url >/dev/null 2>&1 || \
+	uci set AdGuardHome.AdGuardHome.update_url='https://github.com/AdguardTeam/AdGuardHome/releases/download/${Cloud_Version}/AdGuardHome_linux_${Arch}.tar.gz'
+
+uci -q commit AdGuardHome
+
+rm -f /tmp/luci-indexcache
+exit 0

@@ -63,6 +63,7 @@ for package in \
 	luci-app-display \
 	luci-app-openclash \
 	openclash-core-meta \
+	luci-app-adguard-home \
 	homebox; do
 	if [[ ! -f "$ROOT_DIR/package/$package/Makefile" ]]; then
 		echo "Missing integrated OpenWrt package: $package" >&2
@@ -81,6 +82,7 @@ chmod 0755 \
 # 5. 合入自定义文件覆盖目录
 mkdir -p "$SOURCE_DIR/files"
 cp -a "$ROOT_DIR/board/files/." "$SOURCE_DIR/files/"
+chmod 0755 files/etc/uci-defaults/*
 
 # 6. 更新 feeds、校验集成配置并生成 .config
 cd "$SOURCE_DIR"
@@ -99,6 +101,7 @@ for package in \
 	fancontrol \
 	luci-app-openclash \
 	openclash-core-meta \
+	luci-app-adguard-home \
 	homebox \
 	luci-theme-footstrap \
 	kmod-backlight-pwm \
