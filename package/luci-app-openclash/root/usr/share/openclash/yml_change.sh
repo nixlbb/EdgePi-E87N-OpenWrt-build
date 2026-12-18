@@ -22,7 +22,7 @@ china_ip_route_domain_source=$(uci_get_config "china_ip_route_domain_source" || 
 enable_redirect_dns=$(uci_get_config "enable_redirect_dns" || echo 1)
 fake_ip_filter_mode="${33}"
 [ -z "$fake_ip_filter_mode" ] && fake_ip_filter_mode="blacklist"
-default_dashboard=$(uci_get_config "default_dashboard" || echo "metacubexd")
+default_dashboard=$(uci_get_config "default_dashboard" || echo "yacd")
 yacd_type=$(uci_get_config "yacd_type" || echo "Official")
 dashboard_type=$(uci_get_config "dashboard_type" || echo "Official")
 dashboard_forward_port=$(uci_get_config "dashboard_forward_port" || echo 0)
@@ -491,10 +491,6 @@ begin
          else
             Value['external-ui-url'] = 'https://codeload.github.com/MetaCubeX/Yacd-meta/zip/refs/heads/gh-pages'
          end
-         when 'metacubexd'
-            Value['external-ui-url'] = 'https://codeload.github.com/MetaCubeX/metacubexd/zip/refs/heads/gh-pages'
-         when 'zashboard'
-            Value['external-ui-url'] = 'https://codeload.github.com/Zephyruso/zashboard/zip/refs/heads/gh-pages-cdn-fonts'
          end
          if !Value.key?('keep-alive-interval') && !Value.key?('keep-alive-idle')
             Value['keep-alive-interval'] = 15

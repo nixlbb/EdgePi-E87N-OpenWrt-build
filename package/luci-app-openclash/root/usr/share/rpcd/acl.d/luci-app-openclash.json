@@ -1,11 +1,68 @@
 {
-	"luci-app-openclash": {
-		"description": "Grant UCI access for luci-app-openclash",
-		"read": {
-			"uci": [ "openclash" ]
-		},
-		"write": {
-			"uci": [ "openclash" ]
-		}
-	}
+  "luci-app-openclash": {
+    "description": "Grant access to OpenClash LuCI JS interface",
+    "read": {
+      "uci": [
+        "openclash"
+      ],
+      "file": {
+        "/etc/openclash": [
+          "list"
+        ],
+        "/etc/openclash/config": [
+          "list"
+        ],
+        "/etc/openclash/config/*": [
+          "read"
+        ],
+        "/etc/openclash/core/*": [
+          "list",
+          "stat"
+        ],
+        "/tmp/openclash.log": [
+          "read"
+        ]
+      },
+      "ubus": {
+        "service": [
+          "list"
+        ]
+      }
+    },
+    "write": {
+      "uci": [
+        "openclash"
+      ],
+      "file": {
+        "/etc/openclash/config/*": [
+          "write",
+          "remove"
+        ],
+        "/tmp/openclash.log": [
+          "write"
+        ],
+        "/etc/init.d/openclash": [
+          "exec"
+        ],
+        "/usr/share/openclash/openclash_core.sh": [
+          "exec"
+        ],
+        "/usr/share/openclash/openclash_geo.sh": [
+          "exec"
+        ],
+        "/usr/share/openclash/openclash_chnroute.sh": [
+          "exec"
+        ],
+        "/usr/bin/pidof": [
+          "exec"
+        ],
+        "/bin/pidof": [
+          "exec"
+        ],
+        "/bin/sh": [
+          "exec"
+        ]
+      }
+    }
+  }
 }
