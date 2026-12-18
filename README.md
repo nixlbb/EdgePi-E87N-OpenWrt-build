@@ -18,8 +18,13 @@
 ### 软件包与权限（`package/`）
 仓库内置以下 OpenWrt 软件包源码，并在执行 feeds 更新、配置和编译前叠加到官方 OpenWrt 源码树中：
 - `luci-app-display`、`luci-app-fanctrol` 及其依赖的 `fancontrol` 守护进程。
+- `homebox`（v0.1.3 内网测速工具，内置 `homebox-linux-arm64-musl` 预编译二进制及自适应 IP/端口的 LuCI 页面）。
 
-`build-e87n.sh` 在拷贝软件包后会自动为 `fancontrol` 和 `display-control` 等脚本及二进制文件恢复 `0755` 可执行权限，避免因跨平台上传或编辑导致权限丢失。`config/e87n.config` 默认启用上述软件包，以及 USB 3.0、NVMe、PWM 风扇、背光控制、`nftables` 流卸载和 MT7987 2.5G PHY 固件。
+`build-e87n.sh` 在拷贝软件包后会自动为 `fancontrol` 和 `display-control` 等脚本及二进制文件恢复 `0755` 可执行权限，避免因跨平台上传或编辑导致权限丢失。
+
+### Feeds 与主要配置（`config/`）
+- `feeds.conf.default`：`luci` 跟踪 `openwrt-25.12` 分支。
+- `e87n.config`：默认启用上述集成包、`luci-theme-footstrap`、`ntfs3-mount`、`luci-app-filemanager`、`ttyd` / `luci-app-ttyd`（含简体中文语言包）、`samba4-server` / `luci-app-samba4`、`adguardhome` / `luci-app-adguardhome`，以及 USB 3.0、NVMe、PWM 风扇、背光控制、`nftables` 流卸载、MT7987 2.5G PHY 固件和 `CONFIG_CCACHE=y` 编译缓存。
 
 ### 状态页自定义文件（`board/files/`）
 通过 OpenWrt 的 `files/` 覆盖目录直接打包进固件：
@@ -42,3 +47,28 @@
 
 ```sh
 ./build-e87n.sh
+```
+
+可通过 `JOBS` 指定并发数，例如 `JOBS=8 ./build-e87n.sh`。生成的固件镜像与 manifest 清单位于 `build/openwrt/bin/targets/mediatek/filogic/`。
+
+也可以手动触发 GitHub Actions 中的 **Build E87N firmware** 工作流。工作流已配置 `~/.openwrt-dl` 下载缓存与 `~/.ccache` 编译缓存以加速后续构建，完成后会将 `sysupgrade` 镜像、manifest 和校验和打包为 artifact 上传。刷机前请先确认设备救砖与安装流程。
+
+## 刷机后快速检查
+
+```sh
+# 确认硬件加速（双 PPE v2）已生效
+uci show firewall.@defaults[0] | grep flow_offloading
+nft list flowtables
+ls /sys/kernel/debug/ppe0 /sys/kernel/debug/ppe1
+
+# 确认屏幕驱动与设备节点
+lsmod | grep -i nv3007
+ls -l /dev/fb0
+/usr/sbin/display-control status
+
+# 确认风扇控制服务与 cooling_device
+ps | grep fancontrol
+for d in /sys/class/thermal/cooling_device*; do
+  echo "$d: type=$(cat $d/type) cur=$(cat $d/cur_state) max=$(cat $d/max_state)"
+done
+```
