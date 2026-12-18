@@ -288,7 +288,7 @@ new file mode 100755
 index 000000000..48b02f272
 --- /dev/null
 +++ b/target/linux/mediatek/filogic/base-files/etc/uci-defaults/99-e87n-defaults
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,56 @@
 +. /lib/functions.sh
 +
 +case "$(board_name)" in
@@ -377,7 +377,7 @@ diff --git a/target/linux/mediatek/image/filogic.mk b/target/linux/mediatek/imag
 index 169603669..8c6a9197c 100644
 --- a/target/linux/mediatek/image/filogic.mk
 +++ b/target/linux/mediatek/image/filogic.mk
-@@ -1638,6 +1638,32 @@ define Device/edgecore_eap111
+@@ -1638,6 +1638,28 @@ define Device/edgecore_eap111
  endef
  TARGET_DEVICES += edgecore_eap111
  
@@ -386,26 +386,22 @@ index 169603669..8c6a9197c 100644
 +  DEVICE_MODEL := E87N
 +  DEVICE_DTS := mt7987a-edgepi-e87n
 +  DEVICE_DTS_DIR := ../dts
-+  DEVICE_PACKAGES := -wpad-basic-mbedtls -uboot-envtools blkid block-mount btop \
-+	e2fsprogs f2fsck \
-+	kmod-backlight-pwm kmod-fb-tft-nv3007 kmod-hwmon-pwmfan luci-app-display fancontrol luci-app-fanctrol \
++  DEVICE_PACKAGES := -wpad-basic-mbedtls -uboot-envtools -luci-app-mounts \
++	blkid block-mount btop e2fsprogs f2fsck lsblk mkf2fs mhz nvme-cli pciutils usbutils \
++	kmod-backlight-pwm kmod-fb-tft-nv3007 kmod-hwmon-pwmfan \
 +	kmod-fs-exfat kmod-fs-ext4 kmod-fs-ntfs3 kmod-fs-vfat \
-+	kmod-nft-offload kmod-nvme kmod-usb3 -luci-app-mounts \
-+	luci-app-display \
-+	luci-app-firewall luci-app-package-manager \
-+	luci-app-samba4 luci-app-upnp luci-base \
-+	luci-i18n-base-zh-cn \
-+	luci-i18n-firewall-zh-cn \
-+	luci-i18n-package-manager-zh-cn luci-i18n-samba4-zh-cn \
-+	luci-i18n-upnp-zh-cn \
-+	luci-mod-admin-full luci-proto-ipv6 luci-proto-ppp luci-theme-bootstrap lsblk mkf2fs \
-+	mhz miniupnpd-nftables mt7987-2p5g-phy-firmware pciutils \
-+	rpcd-mod-rrdns samba4-server uhttpd uhttpd-mod-ubus usbutils nvme-cli
++	kmod-nft-offload kmod-nvme kmod-usb3 mt7987-2p5g-phy-firmware \
++	fancontrol luci-app-display luci-app-fanctrol \
++	luci-app-firewall luci-app-package-manager luci-app-samba4 luci-app-upnp \
++	luci-base luci-mod-admin-full luci-proto-ipv6 luci-proto-ppp \
++	luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn luci-i18n-package-manager-zh-cn \
++	luci-i18n-samba4-zh-cn luci-i18n-upnp-zh-cn \
++	luci-theme-footstrap \
++	miniupnpd-nftables rpcd-mod-rrdns samba4-server uhttpd uhttpd-mod-ubus
 +  KERNEL_LOADADDR := 0x40080000
 +  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
 +endef
 +TARGET_DEVICES += edgepi_e87n
-+
 +
  define Device/elecom_wrc-x3000gs3
    DEVICE_VENDOR := ELECOM

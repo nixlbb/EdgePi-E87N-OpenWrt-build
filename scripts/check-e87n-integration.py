@@ -87,7 +87,7 @@ if not re.search(r"-wpad-basic-mbedtls", device) or re.search(
     r"\bkmod-(?:mt7915e|mt7990|mt7996e)\b", device
 ):
     raise SystemExit(f"E87N image package list does not reflect its no-radio hardware in {image}")
-if "luci-theme-bootstrap" not in device:
+if "luci-theme-footstrap" not in device:
     raise SystemExit(f"Missing default LuCI theme in the E87N image definition in {image}")
 
 upgrade_text = read(upgrade)
