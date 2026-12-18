@@ -88,5 +88,7 @@ for package in luci-app-display luci-app-fanctrol fancontrol \
 		exit 1
 	}
 done
+mkdir -p "$HOME/.openwrt-dl"
+ln -sfn "$HOME/.openwrt-dl" "$SOURCE_DIR/dl"
 make -j"$JOBS" download
 make -j"$JOBS"

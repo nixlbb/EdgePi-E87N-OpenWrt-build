@@ -22,9 +22,24 @@ jobs:
           sudo apt-get install -y build-essential clang flex bison gawk gcc-multilib gettext \
             git libncurses-dev libssl-dev libpam0g-dev libcap-dev pkg-config \
             python3 python3-setuptools rsync squashfs-tools swig \
-            unzip zlib1g-dev file wget nodejs golang-go cmake ninja-build libelf-dev zstd
+            unzip zlib1g-dev file wget nodejs golang-go cmake ninja-build libelf-dev zstd ccache
+      - name: Cache OpenWrt downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.openwrt-dl
+          key: openwrt-dl-${{ hashFiles('config/e87n.config', 'config/feeds.conf.default') }}
+          restore-keys: |
+            openwrt-dl-
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: openwrt-ccache-${{ hashFiles('config/e87n.config') }}-${{ github.run_id }}
+          restore-keys: |
+            openwrt-ccache-${{ hashFiles('config/e87n.config') }}-
+            openwrt-ccache-
       - name: Build firmware
-        run: JOBS=4 bash ./build-e87n.sh
+        run: CCACHE_DIR="$HOME/.ccache" JOBS=4 bash ./build-e87n.sh
       - uses: actions/upload-artifact@v4
         with:
           name: edgepi-e87n-openwrt-25.12.6-${{ github.sha }}
