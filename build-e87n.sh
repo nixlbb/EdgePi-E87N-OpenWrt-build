@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+WORK_DIR="$ROOT_DIR/build"
+SOURCE_DIR="$WORK_DIR/openwrt"
+SOURCE_URL="https://github.com/openwrt/openwrt.git"
+SOURCE_REF="refs/tags/v25.12.6"
+SOURCE_COMMIT="64900e756efa667774214f9c6b17c113222e01f7"
+JOBS="${JOBS:-2}"
+
+if [[ ! "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
+	echo "JOBS must be a positive integer" >&2
+	exit 2
+fi
+
+if [[ -e "$SOURCE_DIR" ]]; then
+	echo "Build source already exists at $SOURCE_DIR; remove it before rebuilding." >&2
+	exit 1
+fi
+
+mkdir -p "$WORK_DIR"
+git -C "$WORK_DIR" init openwrt
+git -C "$SOURCE_DIR" remote add origin "$SOURCE_URL"
+git -C "$SOURCE_DIR" fetch --depth 1 origin "$SOURCE_REF"
+git -C "$SOURCE_DIR" checkout --detach FETCH_HEAD
+
+actual_commit="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
+if [[ "$actual_commit" != "$SOURCE_COMMIT" ]]; then
+	echo "Expected OpenWrt v25.12.6 commit $SOURCE_COMMIT, found $actual_commit" >&2
+	exit 1
+fi
+kernel_version="$(awk -F ' = ' '/^LINUX_VERSION-6.12 / { print "6.12" $2 }' \
+	"$SOURCE_DIR/target/linux/generic/kernel-6.12")"
+if [[ "$kernel_version" != "6.12.112" ]]; then
+	echo "Expected Linux 6.12.112, found $kernel_version" >&2
+	exit 1
+fi
+
+git -C "$SOURCE_DIR" apply "$ROOT_DIR/patches/openwrt-e87n.patch"
+
+for file in mt7987.dtsi mt7987a.dtsi mt7987a-edgepi-e87n.dts; do
+	install -m 0644 "$ROOT_DIR/board/mediatek/dts/$file" \
+		"$SOURCE_DIR/target/linux/mediatek/dts/$file"
+done
+
+mkdir -p "$SOURCE_DIR/target/linux/mediatek/files-6.12/drivers/staging/fbtft"
+install -m 0644 "$ROOT_DIR/board/mediatek/files-6.12/drivers/staging/fbtft/fb_nv3007.c" \
+	"$SOURCE_DIR/target/linux/mediatek/files-6.12/drivers/staging/fbtft/fb_nv3007.c"
+
+mkdir -p "$SOURCE_DIR/target/linux/mediatek/patches-6.12"
+install -m 0644 "$ROOT_DIR/board/mediatek/patches-6.12/999-fb-tft-nv3007.patch" \
+	"$SOURCE_DIR/target/linux/mediatek/patches-6.12/999-fb-tft-nv3007.patch"
+
+for package in fancontrol luci-app-fanctrol luci-app-display \
+	luci-app-openclash openclash-core-meta homebox; do
+	if [[ ! -f "$ROOT_DIR/package/$package/Makefile" ]]; then
+		echo "Missing integrated OpenWrt package: $package" >&2
+		exit 1
+	fi
+	cp -a "$ROOT_DIR/package/$package" "$SOURCE_DIR/package/"
+done
+chmod 0755 \
+	"$SOURCE_DIR/package/luci-app-fanctrol/root/etc/init.d/fancontrol" \
+	"$SOURCE_DIR/package/luci-app-fanctrol/root/etc/uci-defaults/99-fancontrol-config" \
+	"$SOURCE_DIR/package/luci-app-display/root/etc/init.d/display-control" \
+	"$SOURCE_DIR/package/luci-app-display/root/usr/sbin/display-control" \
+	"$SOURCE_DIR/package/luci-app-display/root/usr/sbin/display"
+
+mkdir -p "$SOURCE_DIR/files"
+cp -a "$ROOT_DIR/board/files/." "$SOURCE_DIR/files/"
+
+cd "$SOURCE_DIR"
+cp "$ROOT_DIR/config/feeds.conf.default" feeds.conf.default
+./scripts/feeds update -a
+./scripts/feeds install -a
+python3 "$ROOT_DIR/scripts/check-e87n-integration.py" "$SOURCE_DIR"
+cp "$ROOT_DIR/config/e87n.config" .config
+sed -i '/^CONFIG_EXTERNAL_KERNEL_TREE=/d' .config
+make defconfig
+for package in luci-app-display luci-app-fanctrol fancontrol \
+	luci-app-openclash openclash-core-meta homebox \
+	luci-theme-bootstrap \
+	kmod-backlight-pwm kmod-fb-tft-nv3007 kmod-hwmon-pwmfan \
+	kmod-nft-offload kmod-nvme kmod-usb3 mt7987-2p5g-phy-firmware sgdisk; do
+	grep -Fqx "CONFIG_PACKAGE_${package}=y" .config || {
+		echo "Package is not enabled in the E87N build config: $package" >&2
+		exit 1
+	}
+done
+make -j"$JOBS" download
+make -j"$JOBS"

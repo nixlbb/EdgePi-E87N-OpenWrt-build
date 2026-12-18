@@ -1,0 +1,35 @@
+name: Build E87N firmware
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e87n-firmware-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison gawk gcc-multilib gettext \
+            git libncurses-dev libssl-dev libpam0g-dev libcap-dev pkg-config \
+            python3 python3-setuptools rsync squashfs-tools swig \
+            unzip zlib1g-dev file wget nodejs golang-go cmake ninja-build libelf-dev zstd
+      - name: Build firmware
+        run: JOBS=4 bash ./build-e87n.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edgepi-e87n-openwrt-25.12.6-${{ github.sha }}
+          path: |
+            build/openwrt/bin/targets/mediatek/filogic/*-squashfs-sysupgrade.bin
+            build/openwrt/bin/targets/mediatek/filogic/*.manifest
+            build/openwrt/bin/targets/mediatek/filogic/sha256sums
+          if-no-files-found: error
