@@ -61,8 +61,7 @@ for package in \
 	fancontrol \
 	luci-app-fanctrol \
 	luci-app-display \
-	luci-app-openclash \
-	openclash-core-meta \
+	luci-app-Traffic-Offloadingh \
 	luci-app-adguard-home; do
 	if [[ ! -f "$ROOT_DIR/package/$package/Makefile" ]]; then
 		echo "Missing integrated OpenWrt package: $package" >&2
@@ -110,8 +109,7 @@ for package in \
 	luci-app-display \
 	luci-app-fanctrol \
 	fancontrol \
-	luci-app-openclash \
-	openclash-core-meta \
+	luci-app-Traffic-Offloading \
 	luci-app-adguard-home \
 	luci-theme-footstrap \
 	kmod-backlight-pwm \
