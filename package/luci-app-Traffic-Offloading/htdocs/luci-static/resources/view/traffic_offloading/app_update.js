@@ -136,13 +136,22 @@ return view.extend({
 			return handleUpdate('geoview', 'Geoview', true);
 		};
 
+		const appSec = uci.sections('traffic_offloading', 'global_app')[0] || {};
+		const rawAppProxies = appSec.gh_proxy_list;
+		const appProxyList = Array.isArray(rawAppProxies) ? rawAppProxies
+			: (typeof rawAppProxies === 'string' && rawAppProxies ? [rawAppProxies] : []);
+
 		o = s.option(form.Value, 'gh_proxy_url', 'GitHub 代理');
 		o.default = '';
 		o.value('', '关闭（不使用）');
-		o.value('https://gh-proxy.org', 'https://gh-proxy.org');
-		o.value('https://v4.gh-proxy.org', 'https://v4.gh-proxy.org');
-		o.value('https://cdn.gh-proxy.org', 'https://cdn.gh-proxy.org');
+		appProxyList.forEach(function(u) {
+			if (u && u.trim()) o.value(u.trim(), u.trim());
+		});
 		o.placeholder = '选择预置地址或输入自定义代理前缀，留空关闭';
+
+		o = s.option(form.DynamicList, 'gh_proxy_list', 'GitHub 代理预置列表');
+		o.placeholder = 'https://your-gh-proxy.example.com';
+		o.description = '可自行增加或删除预置代理地址，保存并应用后会同步更新上方下拉选项。';
 
 		ensureToffCss();
 		return m.render().then(function(el) {
@@ -152,7 +161,7 @@ return view.extend({
 					E('div', { 'class': 'toff-help-body' }, [
 						E('ul', {}, [
 							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>支持更新的组件</strong>：仅管理 <code>Xray-core</code> 与 <code>Geoview</code> 两个核心组件，点击“检查更新”、“立即更新”或“强制更新”后请在“运行日志”中查看进度；<strong>强制更新</strong>会跳过版本对比，直接重新下载并覆盖安装当前远端最新版本（适合文件损坏或需要重装时使用）。'; return d; })() ]),
-							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>GitHub 代理</strong>：默认关闭（直连官方 GitHub Releases）。如直连较慢或失败，可在下方下拉中选择预置地址（<code>gh-proxy.org</code> 等），也支持随时直接输入或修改为自定义代理前缀（末尾会自动补 <code>/</code>），<strong>修改后请先点击“保存并应用”</strong>再执行检查或更新。'; return d; })() ]),
+							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>GitHub 代理</strong>：默认关闭（直连官方 GitHub Releases）。如直连较慢或失败，可在「GitHub 代理预置列表」中自行增加或删除预置地址，保存并应用后即可在上方下拉选择，也支持直接输入自定义前缀（末尾会自动补 <code>/</code>），<strong>修改后请先点击“保存并应用”</strong>再执行检查或更新。'; return d; })() ]),
 							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>独立配置</strong>：本页面的 GitHub 代理仅作用于组件更新；GeoIP / GeoSite 规则更新请前往“规则管理”单独配置。'; return d; })() ]),
 							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>存储与空间提示</strong>：更新前会下载临时压缩包并校验解压，请确保路由器 <code>/tmp</code> 与 <code>/usr/bin</code> 有足够可用空间；若 Flash 空间紧张，可按需将路径改至 <code>/tmp</code>（重启后会清空）。'; return d; })() ])
 						])

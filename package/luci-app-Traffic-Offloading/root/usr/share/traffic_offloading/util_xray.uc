@@ -1,8 +1,131 @@
 #!/usr/bin/env ucode
 'use strict';
 
-import * as api from './api.uc';
+import { cursor } from 'uci';
 import * as fs from 'fs';
+
+const api = (function() {
+	const appname = 'traffic_offloading';
+
+	function trim(s) {
+		if (s == null) return '';
+		return replace(replace(sprintf('%s', s), /^[ \t\r\n]+/, ''), /[ \t\r\n]+$/, '');
+	}
+
+	function split(full, sep) {
+		if (full == null) return [];
+		let s = sprintf('%s', full);
+		if (s === '') return [];
+		if (sep == null || sep === '') return [s];
+		let out = [];
+		let rest = s;
+		let slen = length(sep);
+		while (true) {
+			let idx = index(rest, sep);
+			if (idx < 0) { push(out, rest); break; }
+			push(out, substr(rest, 0, idx));
+			rest = substr(rest, idx + slen);
+		}
+		return out;
+	}
+
+	function is_file(path) {
+		if (!path) return false;
+		let st = fs.stat(path);
+		return st != null && st.type === 'file';
+	}
+
+	function is_ipv4(val) {
+		if (!val) return false;
+		let parts = split(trim(val), '.');
+		if (length(parts) !== 4) return false;
+		for (let i = 0; i < 4; i++) {
+			let p = parts[i];
+			if (!match(p, /^[0-9]+$/)) return false;
+			let n = int(p);
+			if (n < 0 || n > 255) return false;
+			if (length(p) > 1 && substr(p, 0, 1) === '0') return false;
+		}
+		return true;
+	}
+
+	function is_ipv6(val) {
+		if (!val) return false;
+		let s = lc(trim(val));
+		let m = match(s, /^\[([^\]]+)\]$/);
+		if (m) s = m[1];
+		if (index(s, ':') < 0) return false;
+		if (match(s, /[^0-9a-f:.]/)) return false;
+		if (match(s, /:::/)) return false;
+		let first_dbl = index(s, '::');
+		if (first_dbl >= 0 && index(substr(s, first_dbl + 2), '::') >= 0) return false;
+		let halves = split(s, '::');
+		let left = halves[0] !== '' ? split(halves[0], ':') : [];
+		let right = (length(halves) > 1 && halves[1] !== '') ? split(halves[1], ':') : [];
+		let groups = length(left) + length(right);
+		if (length(halves) === 1 && groups !== 8) return false;
+		if (length(halves) === 2 && groups >= 8) return false;
+		return true;
+	}
+
+	function is_ip(val) {
+		if (!val) return false;
+		let s = lc(trim(val));
+		let m = match(s, /^\[([^\]]+)\]$/);
+		if (m) s = m[1];
+		return is_ipv4(s) || is_ipv6(s);
+	}
+
+	function get_ipv6_full(val) {
+		if (!is_ipv6(val)) return '';
+		let s = trim(val);
+		if (match(s, /^\[.*\]$/)) return s;
+		return '[' + s + ']';
+	}
+
+	function cleanEmptyTables(t) {
+		if (type(t) === 'object') {
+			let ks = keys(t);
+			for (let i = 0; i < length(ks); i++) {
+				let k = ks[i];
+				t[k] = cleanEmptyTables(t[k]);
+				if (t[k] == null) delete t[k];
+			}
+			return (length(keys(t)) === 0) ? null : t;
+		}
+		if (type(t) === 'array') {
+			let out = [];
+			for (let i = 0; i < length(t); i++) {
+				let v = cleanEmptyTables(t[i]);
+				if (v != null) push(out, v);
+			}
+			return (length(out) === 0) ? null : out;
+		}
+		return t;
+	}
+
+	let _uci = cursor();
+	function uci_get_c(section, option) {
+		if (option == null) return _uci.get_all(appname, section);
+		return _uci.get(appname, section, option);
+	}
+	function uci_foreach_c(stype, fn) {
+		_uci.foreach(appname, stype, fn);
+	}
+
+	return {
+		appname: appname,
+		trim: trim,
+		split: split,
+		is_file: is_file,
+		is_ip: is_ip,
+		is_ipv6: is_ipv6,
+		get_ipv6_full: get_ipv6_full,
+		cleanEmptyTables: cleanEmptyTables,
+		uci_get_c: uci_get_c,
+		uci_foreach_c: uci_foreach_c
+	};
+})();
 
 const NEW_PORT_LIST = {};
 
@@ -191,7 +314,7 @@ function build_stream_settings(node, proxy_table) {
 	return stream;
 }
 
-export function gen_outbound(flag, node, tag, proxy_table) {
+function gen_outbound(flag, node, tag, proxy_table) {
 	if (!node) return null;
 	if (type(node) === 'string') {
 		if (node === '_direct') {
@@ -361,7 +484,7 @@ function build_dns_server_entry(tag, addr, port, query_strategy) {
 	return srv;
 }
 
-export function gen_config(var_obj) {
+function gen_config(var_obj) {
 	let v = var_obj || {};
 	let flag = v.flag || 'global';
 	let loglevel = get_log_level(v.loglevel || 'warning');
@@ -429,7 +552,7 @@ export function gen_config(var_obj) {
 			protocol: 'socks',
 			tag: 'socks-in',
 			settings: { auth: 'noauth', udp: true },
-			sniffing: { enabled: sniff_enabled, destOverride: ['http', 'tls', 'quic'] }
+			sniffing: { enabled: true, destOverride: ['http', 'tls', 'quic'], routeOnly: !sniff_enabled }
 		};
 		if (local_socks_username && local_socks_password) {
 			s_in.settings.auth = 'password';
@@ -445,7 +568,7 @@ export function gen_config(var_obj) {
 			protocol: 'http',
 			tag: 'http-in',
 			settings: {},
-			sniffing: { enabled: sniff_enabled, destOverride: ['http', 'tls'] }
+			sniffing: { enabled: true, destOverride: ['http', 'tls'], routeOnly: !sniff_enabled }
 		};
 		if (local_http_username && local_http_password) {
 			h_in.settings.accounts = [{ user: local_http_username, pass: local_http_password }];
@@ -459,7 +582,7 @@ export function gen_config(var_obj) {
 			protocol: 'dokodemo-door',
 			tag: 'redir_tcp',
 			settings: { network: 'tcp', followRedirect: true },
-			sniffing: { enabled: sniff_enabled, destOverride: ['http', 'tls'] },
+			sniffing: { enabled: true, destOverride: ['http', 'tls'], routeOnly: !sniff_enabled },
 			streamSettings: { sockopt: { tproxy: 'tproxy', mark: 255 } }
 		});
 		push(inbounds, {
@@ -467,7 +590,7 @@ export function gen_config(var_obj) {
 			protocol: 'dokodemo-door',
 			tag: 'redir_udp',
 			settings: { network: 'udp', followRedirect: true },
-			sniffing: { enabled: sniff_enabled, destOverride: ['quic'] },
+			sniffing: { enabled: true, destOverride: ['quic'], routeOnly: !sniff_enabled },
 			streamSettings: { sockopt: { tproxy: 'tproxy', mark: 255 } }
 		});
 	}
@@ -678,10 +801,11 @@ export function gen_config(var_obj) {
 		if (direct_dns_udp_server_2 || direct_dns_tcp_server_2) push(dtags, direct_tag + '-2');
 		push(rules, { type: 'field', inboundTag: dtags, outboundTag: 'direct' });
 	}
-	if (remote_dns_detour === 'direct' && r1) {
+	if (r1) {
 		let rtags = [remote_tag];
 		if (r2) push(rtags, remote_tag + '-2');
-		push(rules, { type: 'field', inboundTag: rtags, outboundTag: 'direct' });
+		let r_out = (remote_dns_detour === 'direct') ? 'direct' : 'default';
+		push(rules, { type: 'field', inboundTag: rtags, outboundTag: r_out });
 	}
 
 	let dns_cfg = {
@@ -697,7 +821,7 @@ export function gen_config(var_obj) {
 		outbounds: outbounds,
 		dns: dns_cfg,
 		routing: {
-			domainStrategy: 'AsIs',
+			domainStrategy: (node && node.domainStrategy && node.domainStrategy !== '') ? node.domainStrategy : 'IPOnDemand',
 			domainMatcher: (node && node.domainMatcher && node.domainMatcher !== '') ? node.domainMatcher : 'hybrid',
 			rules: rules
 		}
@@ -712,7 +836,7 @@ export function gen_config(var_obj) {
 	return sprintf('%2J\n', config);
 }
 
-export function gen_proto_config(var_obj) {
+function gen_proto_config(var_obj) {
 	let v = var_obj || {};
 	let local_http_address = v.local_http_address || '0.0.0.0';
 	let local_http_port = parse_port_int(v.local_http_port, 1081);

@@ -9,7 +9,8 @@
         "luci.traffic_offloading": [
           "status",
           "get_log",
-          "check_app"
+          "check_app",
+          "url_test_node"
         ]
       }
     },

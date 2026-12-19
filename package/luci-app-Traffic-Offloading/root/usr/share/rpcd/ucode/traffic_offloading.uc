@@ -87,6 +87,28 @@ const methods = {
 			system(sprintf("ucode /usr/share/traffic_offloading/api.uc update_app %s %s >/dev/null 2>&1 &", app, force ? '1' : '0'));
 			return { code: 0, result: true, app: app, force: force };
 		}
+	},
+	url_test_node: {
+		args: { node: '' },
+		call: function(req) {
+			let node_id = req?.args?.node || '';
+			if (!match(node_id, /^[a-zA-Z0-9_]+$/))
+				return { code: 1, error: '无效的节点 ID' };
+			let p = popen(sprintf('sh /usr/share/traffic_offloading/test.sh url_test_node %s 2>/dev/null', node_id), 'r');
+			if (!p) return { code: 1, error: '执行测速脚本失败' };
+			let out = trim(p.read('all') || '');
+			p.close();
+			let m = match(out, /^([0-9]+):([0-9.]+)$/);
+			if (m) {
+				let hc = int(m[1]);
+				let sec = +m[2];
+				let ms = int(sec * 1000 + 0.5);
+				if (hc === 200 || hc === 204)
+					return { code: 0, http_code: hc, ms: ms };
+				return { code: 1, http_code: hc, ms: ms };
+			}
+			return { code: 1, http_code: 0, ms: 0, raw: out };
+		}
 	}
 };
 

@@ -31,9 +31,9 @@ return view.extend({
 		o = s.option(form.Flag, 'dns_redirect', 'DNS 劫持');
 		o.default = o.enabled;
 		o.rmempty = false;
-		o.description = '开启后劫持局域网及路由器本机 53 端口 DNS 查询并重定向至副本 dnsmasq；关闭后不进行任何 DNS 劫持/重定向，由下方“自定义 DNS 监听端口”监听来自客户端的 DNS 查询。';
+		o.description = '开启后劫持局域网及路由器本机 53 端口 DNS 查询并重定向至副本 dnsmasq；关闭后不进行任何 DNS 劫持/重定向，由下方“DNS 监听端口”监听来自客户端的 DNS 查询。';
 
-		o = s.option(form.Value, 'dns_listen_port', '自定义 DNS 监听端口');
+		o = s.option(form.Value, 'dns_listen_port', 'DNS 监听端口');
 		o.datatype = 'port';
 		o.placeholder = '留空自动分配';
 		o.depends('dns_redirect', '0');
@@ -127,7 +127,7 @@ return view.extend({
 				E('div', { 'class': 'toff-help-body' }, [
 					E('ul', {}, [
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>DNS 劫持（开启）</strong>：拦截局域网及路由器本机所有 53 端口 DNS 查询并重定向到副本 dnsmasq，Xray DNS 仅监听 <code>127.0.0.1</code>，适合零配置透明分流。'; return d; })() ]),
-					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>DNS 劫持（关闭）</strong>：不进行任何 nftables 53 端口劫持/重定向；同时下方“自定义 DNS 监听端口”监听 <code>127.0.0.1:&lt;端口&gt;</code>，供局域网客户端或 MosDNS / SmartDNS 直接发起查询。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>DNS 劫持（关闭）</strong>：不进行任何 nftables 53 端口劫持/重定向；同时下方“DNS 监听端口”监听 <code>127.0.0.1:&lt;端口&gt;</code>，供局域网客户端或 MosDNS / SmartDNS 直接发起查询。'; return d; })() ]),
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>直连 DNS（主 / 备）</strong>：选择 UDP 或 TCP 后仅把你手动填写的主备地址写入 nftables 直连规则（不会自动追加 ISP DNS 或系统上游）。'; return d; })() ]),
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>远程 DNS（主 / 备）</strong>：支持 TCP / DoH / UDP，填写主备两个地址后都会写入 Xray DNS，用于解析国外/代理域名。'; return d; })() ]),
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>远程 DNS 出口</strong>：一般保持“远程代理”防污染；仅当上游可直连且不惧污染时选“直连”。'; return d; })() ]),

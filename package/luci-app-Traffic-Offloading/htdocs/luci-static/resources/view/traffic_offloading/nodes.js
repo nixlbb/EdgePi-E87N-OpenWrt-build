@@ -2,6 +2,15 @@
 'require view';
 'require form';
 'require uci';
+'require rpc';
+'require ui';
+
+const callUrlTestNode = rpc.declare({
+	object: 'luci.traffic_offloading',
+	method: 'url_test_node',
+	params: ['node'],
+	expect: {}
+});
 
 function dependsNodeProtocol(o) {
 	const protos = ['vless', 'vmess', 'trojan', 'shadowsocks', 'socks', 'http', 'hysteria2', 'wireguard', 'masque'];
@@ -639,6 +648,49 @@ return view.extend({
 		o.default = o.disabled;
 
 		ensureToffCss();
+		// ================================================================
+		// 节点列表表格：延迟测速按钮
+		// ================================================================
+		o = s.option(form.DummyValue, '_url_test', '延迟');
+		o.modalonly = false;
+		o.rawhtml = true;
+		o.textvalue = function(section_id) {
+			const proto = uci.get('traffic_offloading', section_id, 'protocol') || '';
+			if (proto === '_shunt' || proto === '_iface') {
+				return E('span', { 'style': 'color:#888;' }, '—');
+			}
+			const btn = E('button', {
+				'class': 'btn cbi-button cbi-button-action',
+				'type': 'button',
+				'click': function(ev) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					btn.disabled = true;
+					btn.textContent = '测速中…';
+					btn.style.color = '';
+					callUrlTestNode(section_id).then(function(res) {
+						btn.disabled = false;
+						if (res && res.code === 0 && res.ms > 0) {
+							btn.textContent = res.ms + ' ms';
+							btn.style.color = res.ms < 100 ? '#2e7d32' : (res.ms <= 500 ? '#eab308' : (res.ms < 1000 ? '#f97316' : '#c62828'));
+						} else if (res && res.http_code > 0) {
+							btn.textContent = 'HTTP ' + res.http_code;
+							btn.style.color = '#c62828';
+						} else {
+							btn.textContent = '超时 / 失败';
+							btn.style.color = '#c62828';
+						}
+					}).catch(function(err) {
+						btn.disabled = false;
+						btn.textContent = '失败';
+						btn.style.color = '#c62828';
+						ui.addNotification(null, E('p', '节点测速异常：' + err.message), 'error');
+					});
+				}
+			}, '测速');
+			return btn;
+		};
+
 		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el.firstElementChild ? (el.insertBefore(E('details', { 'class': 'toff-help' }, [
 				E('summary', {}, '节点列表使用帮助'),
 				E('div', { 'class': 'toff-help-body' }, [
@@ -650,6 +702,7 @@ return view.extend({
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '\u3000• <strong>按规则选出口</strong>：下方会列出每条分流规则，按需选“直连 / 阻断 / 默认节点 / 具体节点”。'; return d; })() ]),
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '\u3000• <strong>写入直连集合 / Geoview 提取 IP</strong>：建议开启，可让国内 IP 直接由 nftables 放行，降低 Xray CPU 占用。'; return d; })() ]),
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>自定义接口（_iface）</strong>：填写系统接口名（如 <code>wg0</code>、<code>eth1</code>），让匹配流量从指定接口直出。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>节点延迟测速</strong>：点击节点行「延迟」列的「测速」按钮，会使用「其他设置 → 测速 URL」通过路由器临时代理测量该节点真实延迟（分流与自定义接口显示 <code>—</code>）。'; return d; })() ]),
 					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>链式代理与进阶参数</strong>：可在“高级选项”中设置前置/落地代理（避免循环指向自己）、XUDP、Happy Eyeballs、域名匹配器等；Hysteria2 混淆/带宽、MASQUE/WARP、WS EarlyData、gRPC 心跳、TLS 指纹/证书锁定及 REALITY ML-DSA-65 验签均已接入 <code>util_xray.uc</code>。'; return d; })() ])
 					])
 				])

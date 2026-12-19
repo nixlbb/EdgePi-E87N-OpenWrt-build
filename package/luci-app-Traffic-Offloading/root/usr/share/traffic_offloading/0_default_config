@@ -35,6 +35,9 @@ config global_xray
 config global_other
 
 config global_rules
+	list gh_proxy_list 'https://gh-proxy.org'
+	list gh_proxy_list 'https://v4.gh-proxy.org'
+	list gh_proxy_list 'https://cdn.gh-proxy.org'
 	option geosite_update '1'
 	option geoip_update '1'
 	option v2ray_location_asset '/usr/share/Xray/'
@@ -42,6 +45,9 @@ config global_rules
 	option geosite_url 'https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat'
 
 config global_app
+	list gh_proxy_list 'https://gh-proxy.org'
+	list gh_proxy_list 'https://v4.gh-proxy.org'
+	list gh_proxy_list 'https://cdn.gh-proxy.org'
 	option geoview_file '/usr/bin/geoview'
 	option xray_file '/usr/bin/xray'
 

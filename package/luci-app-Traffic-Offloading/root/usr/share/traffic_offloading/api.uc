@@ -3,15 +3,43 @@
 
 import { cursor } from 'uci';
 import * as fs from 'fs';
-import COM from './com.uc';
 
-export const appname = 'traffic_offloading';
-export const TMP_PATH = '/tmp/etc/' + appname;
-export const TMP_BIN_PATH = TMP_PATH + '/bin';
-export const TMP_IFACE_PATH = TMP_PATH + '/iface';
-export const CACHE_PATH = '/tmp/etc/' + appname + '_tmp';
-export const LOG_FILE = '/tmp/log/' + appname + '.log';
-export const com = COM;
+const appname = 'traffic_offloading';
+const TMP_PATH = '/tmp/etc/' + appname;
+const TMP_BIN_PATH = TMP_PATH + '/bin';
+const TMP_IFACE_PATH = TMP_PATH + '/iface';
+const CACHE_PATH = '/tmp/etc/' + appname + '_tmp';
+const LOG_FILE = '/tmp/log/' + appname + '.log';
+
+function gh_release_url(self) {
+	return 'https://api.github.com/repos/' + self.repo + '/releases/latest';
+}
+function gh_pre_release_url(self) {
+	return 'https://api.github.com/repos/' + self.repo + '/releases?per_page=1';
+}
+const com = {
+	order: ['geoview', 'xray'],
+	xray: {
+		name: 'Xray',
+		repo: 'XTLS/Xray-core',
+		get_url: gh_pre_release_url,
+		cmd_version: "version | awk '{print $2}' | sed -n 1P",
+		zipped: true,
+		default_path: '/usr/bin/xray',
+		match_fmt_str: 'linux-%s',
+		file_tree: { x86_64: '64', x86: '32', mips: 'mips32', mipsel: 'mips32le', mips64el: 'mips64le' }
+	},
+	geoview: {
+		name: 'Geoview',
+		repo: 'snowie2000/geoview',
+		get_url: gh_release_url,
+		cmd_version: "-version 2>/dev/null | awk 'NR==1 && $1==\"Geoview\" {print $2}'",
+		zipped: false,
+		default_path: '/usr/bin/geoview',
+		match_fmt_str: 'linux-%s',
+		file_tree: { mipsel: 'mipsle', mips64el: 'mips64le' }
+	}
+};
 
 const DEFAULT_FILE_TREE = {
 	x86_64: 'amd64',
@@ -29,44 +57,36 @@ const DEFAULT_FILE_TREE = {
 	riscv64: 'riscv64'
 };
 
-export function sq(s) {
+function sq(s) {
 	return "'" + replace(sprintf('%s', s ?? ''), /'/g, "'\\''") + "'";
 }
 
-export function trim(s) {
+function trim(s) {
 	if (s == null) return '';
-	return trim_str(sprintf('%s', s));
+	return replace(replace(sprintf('%s', s), /^[ \t\r\n]+/, ''), /[ \t\r\n]+$/, '');
 }
 
-function trim_str(s) {
-	return replace(replace(s, /^[ \t\r\n]+/, ''), /[ \t\r\n]+$/, '');
-}
-
-export function split(full, sep) {
+function split(full, sep) {
 	if (full == null) return [];
 	let s = sprintf('%s', full);
 	if (s === '') return [];
 	if (sep == null || sep === '') return [s];
-	return split_arr(s, sep);
-}
-
-function split_arr(s, sep) {
 	let out = [];
-	let pos = 0;
+	let rest = s;
 	let slen = length(sep);
 	while (true) {
-		let idx = index(s, sep, pos);
+		let idx = index(rest, sep);
 		if (idx < 0) {
-			push(out, substr(s, pos));
+			push(out, rest);
 			break;
 		}
-		push(out, substr(s, pos, idx - pos));
-		pos = idx + slen;
+		push(out, substr(rest, 0, idx));
+		rest = substr(rest, idx + slen);
 	}
 	return out;
 }
 
-export function cmd_out(cmd) {
+function cmd_out(cmd) {
 	let p = fs.popen(cmd, 'r');
 	if (!p) return '';
 	let out = p.read('all') || '';
@@ -80,7 +100,7 @@ function now_str() {
 		t.year, t.mon, t.mday, t.hour, t.min, t.sec);
 }
 
-export function log(level, msg) {
+function log(level, msg) {
 	let lv = int(level || 0);
 	let indent = '';
 	if (lv >= 1) {
@@ -95,39 +115,39 @@ export function log(level, msg) {
 	}
 }
 
-export function uci_get_c(section, option) {
+function uci_get_c(section, option) {
 	let u = cursor();
 	if (option == null) return u.get_all(appname, section);
 	return u.get(appname, section, option);
 }
 
-export function uci_get_s(section, option) {
+function uci_get_s(section, option) {
 	return uci_get_c(section, option);
 }
 
-export function uci_foreach_c(stype, fn) {
+function uci_foreach_c(stype, fn) {
 	let u = cursor();
 	u.foreach(appname, stype, fn);
 }
 
-export function is_file(path) {
+function is_file(path) {
 	if (!path) return false;
 	let st = fs.stat(path);
 	return st != null && st.type === 'file';
 }
 
-export function is_dir(path) {
+function is_dir(path) {
 	if (!path) return false;
 	let st = fs.stat(path);
 	return st != null && st.type === 'directory';
 }
 
-export function chmod_755(file) {
+function chmod_755(file) {
 	if (file && fs.access(file))
 		system('chmod 755 ' + sq(file) + ' 2>/dev/null');
 }
 
-export function clone(org) {
+function clone(org) {
 	if (type(org) === 'array') {
 		let res = [];
 		for (let i = 0; i < length(org); i++) push(res, clone(org[i]));
@@ -145,7 +165,7 @@ export function clone(org) {
 	return org;
 }
 
-export function cleanEmptyTables(t) {
+function cleanEmptyTables(t) {
 	if (type(t) === 'object') {
 		let ks = keys(t);
 		for (let i = 0; i < length(ks); i++) {
@@ -166,7 +186,7 @@ export function cleanEmptyTables(t) {
 	return t;
 }
 
-export function is_ipv4(val) {
+function is_ipv4(val) {
 	if (!val) return false;
 	let s = trim(val);
 	let parts = split(s, '.');
@@ -181,7 +201,7 @@ export function is_ipv4(val) {
 	return true;
 }
 
-export function is_ipv6(val) {
+function is_ipv6(val) {
 	if (!val) return false;
 	let s = lc(trim(val));
 	let m = match(s, /^\[([^\]]+)\]$/);
@@ -190,7 +210,7 @@ export function is_ipv6(val) {
 	if (match(s, /[^0-9a-f:.]/)) return false;
 	if (match(s, /:::/) ) return false;
 	let first_dbl = index(s, '::');
-	if (first_dbl >= 0 && index(s, '::', first_dbl + 2) >= 0) return false;
+	if (first_dbl >= 0 && index(substr(s, first_dbl + 2), '::') >= 0) return false;
 	let halves = split(s, '::');
 	let left = halves[0] !== '' ? split(halves[0], ':') : [];
 	let right = (length(halves) > 1 && halves[1] !== '') ? split(halves[1], ':') : [];
@@ -207,7 +227,7 @@ export function is_ipv6(val) {
 	return true;
 }
 
-export function is_ip(val) {
+function is_ip(val) {
 	if (!val) return false;
 	let s = lc(trim(val));
 	let m = match(s, /^\[([^\]]+)\]$/);
@@ -215,7 +235,7 @@ export function is_ip(val) {
 	return is_ipv4(s) || is_ipv6(s);
 }
 
-export function is_port(val) {
+function is_port(val) {
 	if (val == null) return false;
 	let s = trim(sprintf('%s', val));
 	if (!match(s, /^[0-9]+$/)) return false;
@@ -223,7 +243,7 @@ export function is_port(val) {
 	return n >= 1 && n <= 65535;
 }
 
-export function get_ipv6_only(val) {
+function get_ipv6_only(val) {
 	if (!val) return '';
 	let s = trim(val);
 	let m = match(s, /^\[([^\]]+)\]$/);
@@ -231,20 +251,20 @@ export function get_ipv6_only(val) {
 	return is_ipv6(inner) ? inner : '';
 }
 
-export function get_ipv6_full(val) {
+function get_ipv6_full(val) {
 	if (!is_ipv6(val)) return '';
 	let s = trim(val);
 	if (match(s, /^\[.*\]$/)) return s;
 	return '[' + s + ']';
 }
 
-export function get_domain_from_url(url) {
+function get_domain_from_url(url) {
 	if (!url) return '';
 	let m = match(sprintf('%s', url), /\/\/([^\/]+)/);
 	return m ? m[1] : sprintf('%s', url);
 }
 
-export function parseDNS(dns) {
+function parseDNS(dns) {
 	if (!dns) return null;
 	let s = trim(dns);
 	let m6 = match(s, /^\[([^\]]+)\]:([0-9]+)$/);
@@ -258,33 +278,33 @@ export function parseDNS(dns) {
 	return [s, '53'];
 }
 
-export function get_new_port(start_port, protocol) {
+function get_new_port(start_port, protocol) {
 	let sp = sprintf('%s', start_port ?? 'auto');
 	let proto = sprintf('%s', protocol ?? 'tcp');
 	return cmd_out(sprintf('. /usr/share/%s/utils.sh ; get_new_port %s %s', appname, sq(sp), sq(proto)));
 }
 
-export function get_socks_port_by_cache(node_id) {
+function get_socks_port_by_cache(node_id) {
 	return cmd_out(sprintf('. /usr/share/%s/utils.sh ; get_cache_var %s', appname, sq('SOCKS_PORT_' + node_id)));
 }
 
-export function set_socks_port_to_cache(node_id, v) {
+function set_socks_port_to_cache(node_id, v) {
 	system(sprintf('. /usr/share/%s/utils.sh ; set_cache_var %s %s', appname, sq('SOCKS_PORT_' + node_id), sq(v)));
 }
 
-export function base64Decode(text) {
+function base64Decode(text) {
 	if (!text) return '';
 	let s = sprintf('%s', text);
 	return cmd_out(sprintf('printf %s | base64 -d 2>/dev/null', sq(s)));
 }
 
-export function base64Encode(text) {
+function base64Encode(text) {
 	if (!text) return '';
 	let s = sprintf('%s', text);
 	return cmd_out(sprintf('printf %s | base64 2>/dev/null | tr -d "\\n"', sq(s)));
 }
 
-export function cacheFileCompareToLogic(file, str) {
+function cacheFileCompareToLogic(file, str) {
 	let old = fs.readfile(file);
 	if (old === str) return false;
 	let dir = replace(file, /\/[^\/]+$/, '');
@@ -293,7 +313,7 @@ export function cacheFileCompareToLogic(file, str) {
 	return true;
 }
 
-export function parseURL(url_str) {
+function parseURL(url_str) {
 	if (!url_str) return null;
 	let s = trim(url_str);
 	let res = { scheme: '', user: '', password: '', host: '', port: '', path: '/', query: {}, fragment: '' };
@@ -344,11 +364,11 @@ export function parseURL(url_str) {
 	return res;
 }
 
-export function parse_realm_uri(uri) {
+function parse_realm_uri(uri) {
 	return parseURL(uri);
 }
 
-export function format_go_time(input, def_val) {
+function format_go_time(input, def_val) {
 	if (input == null || trim(sprintf('%s', input)) === '')
 		return def_val || '';
 	let s = trim(sprintf('%s', input));
@@ -356,7 +376,7 @@ export function format_go_time(input, def_val) {
 	return s;
 }
 
-export function sha256_sb_xray(str) {
+function sha256_sb_xray(str) {
 	if (!str) return '';
 	let s = trim(str);
 	if (match(s, /^[0-9a-fA-F:]{64,}$/)) return lc(replace(s, /:/g, ''));
@@ -373,7 +393,7 @@ function ver_parts(v) {
 	return out;
 }
 
-export function compare_versions(ver1, comp, ver2) {
+function compare_versions(ver1, comp, ver2) {
 	if (!ver1 && !ver2) return false;
 	let a = ver_parts(ver1);
 	let b = ver_parts(ver2);
@@ -394,7 +414,7 @@ export function compare_versions(ver1, comp, ver2) {
 	return false;
 }
 
-export function get_batch_nodes(node) {
+function get_batch_nodes(node) {
 	if (!node) return [];
 	let target_group = trim(sprintf('%s', node.node_group ?? ''));
 	let out = [];
@@ -407,7 +427,7 @@ export function get_batch_nodes(node) {
 	return out;
 }
 
-export function get_socks_backup_nodes(id) {
+function get_socks_backup_nodes(id) {
 	let sid = trim(sprintf('%s', id ?? ''));
 	if (sid === '') return '';
 	let socks = uci_get_c(sid);
@@ -435,7 +455,7 @@ export function get_socks_backup_nodes(id) {
 	return join(' ', backup_nodes);
 }
 
-export function get_app_path(app_name) {
+function get_app_path(app_name) {
 	let entry = com[app_name];
 	if (!entry) return '';
 	let def_path = entry.default_path || ('/usr/bin/' + app_name);
@@ -444,7 +464,7 @@ export function get_app_path(app_name) {
 	return (val && trim(val) !== '') ? trim(val) : def_path;
 }
 
-export function get_app_version(app_name, file) {
+function get_app_version(app_name, file) {
 	let entry = com[app_name];
 	if (!entry) return '';
 	let bin = (file && file !== '') ? file : get_app_path(app_name);
@@ -520,7 +540,7 @@ function curl_fetch_with_status(url, timeout_s) {
 	return { code: code, body: join('\n', lines) };
 }
 
-export function get_api_json(url) {
+function get_api_json(url) {
 	let gh_proxy = trim(sprintf('%s', uci_get_c('@global_app[0]', 'gh_proxy_url') ?? ''));
 	let final_url = url;
 	if (gh_proxy !== '') {
@@ -544,7 +564,7 @@ export function get_api_json(url) {
 	}
 }
 
-export function to_check(arch, app_name) {
+function to_check(arch, app_name) {
 	let entry = com[app_name];
 	if (!entry) return { code: 1, error: '不支持的组件：' + app_name };
 	let app_path = get_app_path(app_name);
@@ -595,7 +615,7 @@ export function to_check(arch, app_name) {
 	};
 }
 
-export function to_download(app_name, url, size, task_id) {
+function to_download(app_name, url, size, task_id) {
 	if (!url) return { code: 1, error: '缺少下载地址。' };
 	let raw_d = fs.readfile(CACHE_PATH + '/update_' + app_name + '.json') || '{}';
 	let digests = {};
@@ -632,7 +652,7 @@ export function to_download(app_name, url, size, task_id) {
 	return { code: 0, file: tmp_file, zip: !!com[app_name]?.zipped };
 }
 
-export function to_extract(app_name, file) {
+function to_extract(app_name, file) {
 	if (!file || !is_file(file)) return { code: 1, error: '待解压文件不存在。' };
 	let entry = com[app_name];
 	if (!entry || !entry.zipped) return { code: 0, file: file };
@@ -653,7 +673,7 @@ export function to_extract(app_name, file) {
 	return { code: 0, file: tmp_dir };
 }
 
-export function to_move(app_name, file) {
+function to_move(app_name, file) {
 	let entry = com[app_name];
 	let app_path = get_app_path(app_name);
 	let bin_path = file;
