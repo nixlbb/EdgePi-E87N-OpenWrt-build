@@ -1,0 +1,26 @@
+{
+  "luci-app-Traffic-Offloading": {
+    "description": "Grant UCI and ubus access for luci-app-Traffic-Offloading",
+    "read": {
+      "uci": [
+        "traffic_offloading"
+      ],
+      "ubus": {
+        "luci.traffic_offloading": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "uci": [
+        "traffic_offloading"
+      ],
+      "ubus": {
+        "luci.traffic_offloading": [
+          "restart",
+          "stop"
+        ]
+      }
+    }
+  }
+}

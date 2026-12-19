@@ -1,0 +1,43 @@
+#!/bin/sh
+
+if [ -e "/etc/config/ucitrack" ]; then
+	uci -q batch <<-EOF
+		delete ucitrack.@traffic_offloading[-1]
+		add ucitrack traffic_offloading
+		set ucitrack.@traffic_offloading[-1].init=traffic_offloading
+		commit ucitrack
+EOF
+fi
+
+uci -q batch <<-EOF
+	delete firewall.traffic_offloading
+	set firewall.traffic_offloading=include
+	set firewall.traffic_offloading.type='script'
+	set firewall.traffic_offloading.path='/var/etc/traffic_offloading.include'
+
+	set dhcp.@dnsmasq[0].localuse=1
+	commit dhcp
+
+	set uhttpd.main.max_requests=50
+	commit uhttpd
+EOF
+
+if [ -x "/sbin/fw3" ]; then
+	uci -q set firewall.traffic_offloading.reload='1'
+else
+	uci -q delete firewall.traffic_offloading.reload
+	uci -q delete firewall.traffic_offloading.fw4_compatible
+fi
+uci commit firewall
+
+[ ! -s "/etc/config/traffic_offloading" ] && cp -f /usr/share/traffic_offloading/0_default_config /etc/config/traffic_offloading
+
+chmod +x /usr/bin/xray /etc/init.d/traffic_offloading /etc/hotplug.d/iface/98-traffic_offloading /etc/hotplug.d/ntp/30-traffic_offloading-resync /usr/share/traffic_offloading/*.sh 2>/dev/null
+
+rm -rf /tmp/etc/traffic_offloading_tmp
+
+rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
+rm -rf /tmp/luci-modulecache
+killall -HUP rpcd 2>/dev/null
+
+exit 0
