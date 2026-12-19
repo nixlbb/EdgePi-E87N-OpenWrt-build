@@ -97,6 +97,13 @@ python3 "$ROOT_DIR/scripts/check-e87n-integration.py" "$SOURCE_DIR"
 
 cp "$ROOT_DIR/config/e87n.config" .config
 sed -i '/^CONFIG_EXTERNAL_KERNEL_TREE=/d' .config
+
+# 若外部传入了 CCACHE_DIR，确保 OpenWrt 开启 ccache 编译支持
+if [[ -n "${CCACHE_DIR:-}" ]]; then
+	sed -i '/^CONFIG_CCACHE=/d' .config
+	echo "CONFIG_CCACHE=y" >> .config
+fi
+
 make defconfig
 
 for package in \
@@ -124,5 +131,5 @@ done
 # 7. 复用下载缓存并开始编译
 mkdir -p "$HOME/.openwrt-dl"
 ln -sfn "$HOME/.openwrt-dl" "$SOURCE_DIR/dl"
-make -j"$JOBS" download
-make -j"$JOBS"
+make -j"$JOBS" download V=s || make -j1 download V=s
+make -j"$JOBS" || make -j1 V=s
