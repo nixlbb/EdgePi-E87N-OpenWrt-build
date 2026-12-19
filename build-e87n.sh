@@ -61,7 +61,7 @@ for package in \
 	fancontrol \
 	luci-app-fanctrol \
 	luci-app-display \
-	luci-app-Traffic-Offloadingh \
+	luci-app-Traffic-Offloading \
 	luci-app-adguard-home; do
 	if [[ ! -f "$ROOT_DIR/package/$package/Makefile" ]]; then
 		echo "Missing integrated OpenWrt package: $package" >&2
@@ -76,6 +76,10 @@ chmod 0755 \
 	"$SOURCE_DIR/package/luci-app-display/root/etc/init.d/display-control" \
 	"$SOURCE_DIR/package/luci-app-display/root/usr/sbin/display-control" \
 	"$SOURCE_DIR/package/luci-app-display/root/usr/sbin/display" \
+	"$SOURCE_DIR/package/luci-app-Traffic-Offloading/root/etc/init.d/traffic_offloading" \
+	"$SOURCE_DIR/package/luci-app-Traffic-Offloading/root/etc/uci-defaults/luci-app-Traffic-Offloading" \
+	"$SOURCE_DIR/package/luci-app-Traffic-Offloading/root/usr/bin/xray" \
+	"$SOURCE_DIR/package/luci-app-Traffic-Offloading/root/usr/share/traffic_offloading/"*.sh \
 	"$SOURCE_DIR/package/luci-app-adguard-home/root/etc/init.d/AdGuardHome" \
 	"$SOURCE_DIR/package/luci-app-adguard-home/root/etc/uci-defaults/40_luci-AdGuardHome" \
 	"$SOURCE_DIR/package/luci-app-adguard-home/root/usr/share/AdGuardHome/"*.sh

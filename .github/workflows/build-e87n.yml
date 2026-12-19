@@ -62,13 +62,12 @@ jobs:
 
       - name: Build firmware
         env:
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_DIR: /home/runner/.ccache
           CCACHE_MAXSIZE: "2.5G"
         run: |
           mkdir -p "$CCACHE_DIR"
-          # 如果你想将 ~/.ccache 与工作区路径对齐，保留原写法也可以：
-          CCACHE_DIR="$HOME/.ccache" CCACHE_MAXSIZE="2.5G" JOBS=$(nproc) bash ./build-e87n.sh
-          ccache -d "$HOME/.ccache" -s
+          JOBS=$(nproc) bash ./build-e87n.sh
+          ccache -d "$CCACHE_DIR" -s
 
       - uses: actions/upload-artifact@v4
         with:
