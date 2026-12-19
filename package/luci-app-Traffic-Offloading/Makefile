@@ -13,9 +13,8 @@ PKG_CONFIG_DEPENDS:= \
 LUCI_TITLE:=LuCI support for Traffic Offloading (OpenWrt 25.12 Slim: Xray-only aarch64, TProxy, zh_Hans)
 # Bundled aarch64 xray binary; let buildroot assign target arch
 LUCI_DEPENDS:=+coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +curl \
-	+ip-full +libuci-lua +lua +luci-compat +luci-lib-jsonc +resolveip +tcping \
-	+geoview +unzip \
-	+dnsmasq-full +dnsmasq_full_nftset \
+	+ip-full +libuci-lua +lua +luci-compat +luci-lib-jsonc +resolveip +unzip \
+	+dnsmasq-full \
 	+nftables +kmod-nft-socket +kmod-nft-tproxy +kmod-nft-nat
 
 define Package/$(PKG_NAME)/config
