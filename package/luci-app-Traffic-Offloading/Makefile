@@ -9,7 +9,7 @@ PKG_RELEASE:=1
 LUCI_TITLE:=LuCI support for Traffic Offloading (OpenWrt 25.12 Native JS: Xray-only aarch64, TProxy, built-in zh_Hans)
 # Bundled aarch64 xray binary; let buildroot assign target arch
 LUCI_DEPENDS:=+coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +curl \
-	+ip-full +libuci-lua +lua +luci-lib-jsonc +resolveip +unzip \
+	+ip-full +resolveip +unzip \
 	+dnsmasq-full \
 	+nftables +kmod-nft-socket +kmod-nft-tproxy +kmod-nft-nat
 

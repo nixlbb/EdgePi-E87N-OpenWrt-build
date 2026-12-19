@@ -26,7 +26,6 @@ config global_forwarding
 	option tcp_redir_ports '1:65535'
 	option udp_redir_ports '1:65535'
 	option accept_icmp '0'
-	option prefer_nft '1'
 	option tcp_proxy_way 'tproxy'
 	option ipv6_tproxy '0'
 
@@ -34,8 +33,6 @@ config global_xray
 	option sniffing_override_dest '0'
 
 config global_other
-	option auto_detection_time 'tcping'
-	option show_node_info '0'
 
 config global_rules
 	option geosite_update '1'

@@ -51,10 +51,6 @@ return view.extend({
 		o = s.option(form.Value, 'udp_redir_ports', 'UDP 转发端口');
 		o.default = '1:65535';
 
-		o = s.option(form.ListValue, 'prefer_nft', '防火墙工具');
-		o.default = '1';
-		o.value('1', 'Nftables');
-
 		o = s.option(form.ListValue, 'tcp_proxy_way', 'TCP 代理方式');
 		o.default = 'tproxy';
 		o.value('tproxy', 'TPROXY');
@@ -129,17 +125,22 @@ return view.extend({
 		s.anonymous = true;
 		s.addremove = false;
 
-		o = s.option(form.Value, 'auto_detection_time', '自动检测时间（秒）');
-		o.datatype = 'uinteger';
-		o.default = '0';
-
-		o = s.option(form.Flag, 'show_node_info', '显示节点详细信息');
-		o.default = o.disabled;
-
 		o = s.option(form.Value, 'url_test_url', '测速 URL');
 		o.default = 'https://www.gstatic.com/generate_204';
 
 		ensureToffCss();
-		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el.firstElementChild ? (el.insertBefore(E('details', { 'class': 'toff-help' }, [
+				E('summary', {}, '其他设置使用帮助'),
+				E('div', { 'class': 'toff-help-body' }, [
+					E('ul', {}, [
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>转发端口</strong>：默认 TCP/UDP 均转发 <code>1:65535</code>；如只需代理常用端口可手动缩窄，或在“不转发端口”里跳过特定端口（如 <code>443</code> 跳过 QUIC）。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>防火墙与代理方式</strong>：OpenWrt 25.12 固定使用 <code>nftables + TPROXY</code>（已移除无用的防火墙切换选项与旧版状态轮询项）。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>IPv6 TProxy / ICMP</strong>：无 IPv6 代理需求时保持关闭；仅在需要代理 PING 流量时开启 ICMP 劫持。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>直连系统用户 / 用户组</strong>：填写入路由器本机不想走代理的系统账号或组（如 <code>nobody</code>、<code>nogroup</code>）。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>Xray 设置</strong>：<code>嗅探覆盖目标地址</code>用于根据 TLS SNI / HTTP Host 还原域名，已实时接通 Xray 入站 <code>sniffing.enabled</code>；透明分流一般按需开启或保持默认。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>守护进程与定时重启</strong>：建议保持“开启守护进程”，进程意外退出会自动拉起；开机延迟启动建议保留 30–60 秒等待网络就绪。'; return d; })() ])
+					])
+				])
+			]), el.querySelector('.cbi-section') || null), el) : el ]); });
 	}
 });

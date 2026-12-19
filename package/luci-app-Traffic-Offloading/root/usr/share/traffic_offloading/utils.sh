@@ -124,11 +124,12 @@ clean_log() {
 
 lua_api() {
 	local func=${1}
+	shift
 	[ -z "${func}" ] && {
 		echo ""
 		return
 	}
-	echo $(lua -e "local api = require 'luci.traffic_offloading.api' print(api.${func})")
+	ucode "${APP_PATH}/api.uc" "${func}" "$@"
 }
 
 check_host() {

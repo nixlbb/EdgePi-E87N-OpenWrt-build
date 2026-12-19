@@ -5,8 +5,7 @@
 . /usr/share/libubox/jshn.sh
 
 . /usr/share/traffic_offloading/utils.sh
-LUA_UTIL_PATH=/usr/lib/lua/luci/traffic_offloading
-UTIL_XRAY=$LUA_UTIL_PATH/util_xray.lua
+UTIL_XRAY=$APP_PATH/util_xray.uc
 XRAY_BIN=$(first_type $(config_n_get @global_app[0] xray_file) xray)
 
 check_run_environment() {
@@ -47,7 +46,7 @@ check_run_environment() {
 
 run_xray() {
 	local flag node redir_port socks_address socks_port socks_username socks_password http_address http_port http_username http_password
-	local dns_listen_port direct_dns_query_strategy remote_dns_protocol remote_dns_udp_server remote_dns_udp_port remote_dns_tcp_server remote_dns_tcp_port remote_dns_udp_server_2 remote_dns_udp_port_2 remote_dns_tcp_server_2 remote_dns_tcp_port_2 remote_dns_doh remote_dns_doh_2 remote_dns_client_ip remote_dns_detour remote_fakedns remote_dns_query_strategy dns_cache
+	local dns_listen_port dns_listen_addr direct_dns_query_strategy remote_dns_protocol remote_dns_udp_server remote_dns_udp_port remote_dns_tcp_server remote_dns_tcp_port remote_dns_udp_server_2 remote_dns_udp_port_2 remote_dns_tcp_server_2 remote_dns_tcp_port_2 remote_dns_doh remote_dns_doh_2 remote_dns_client_ip remote_dns_detour remote_fakedns remote_dns_query_strategy dns_cache
 	local loglevel log_file config_file
 	eval_set_val $@
 	node_protocol=$(config_n_get $node protocol)
@@ -81,8 +80,13 @@ run_xray() {
 	local direct_dns_server=${DIRECT_DNS_SERVER}
 	local direct_dns_port=${DIRECT_DNS_PORT}
 	[ -n "$dns_listen_port" ] && {
-		local dns_msg="DNS[${dns_listen_port}]:($(i18n "Direct DNS: %s" "${direct_dns_proto}://${direct_dns_server}:${direct_dns_port}")"
+		local _dd2="${direct_dns_server_2:-${DIRECT_DNS_SERVER_2}}"
+		local _dp2="${direct_dns_port_2:-${DIRECT_DNS_PORT_2:-53}}"
+		local _dd_log="${direct_dns_proto}://${direct_dns_server}:${direct_dns_port}"
+		[ -n "${_dd2}" ] && _dd_log="${_dd_log},${direct_dns_proto}://${_dd2}:${_dp2}"
+		local dns_msg="DNS[${dns_listen_port}]:($(i18n "Direct DNS: %s" "${_dd_log}")"
 		json_add_string "dns_listen_port" "${dns_listen_port}"
+		json_add_string "dns_listen_addr" "127.0.0.1"
 		[ -n "$dns_cache" ] && json_add_string "dns_cache" "${dns_cache}"
 		[ "${node_protocol}" = "_shunt" ] && local write_ipset_direct=$(config_n_get $node write_ipset_direct 0)
 		[ "${write_ipset_direct}" = "1" ] && {
@@ -120,7 +124,9 @@ run_xray() {
 					json_add_string "remote_dns_udp_server_2" "${remote_dns_udp_server_2}"
 					json_add_string "remote_dns_udp_port_2" "${remote_dns_udp_port_2:-53}"
 				}
-				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "udp://${remote_dns_udp_server}:${remote_dns_udp_port}")"
+				local _ru_log="udp://${remote_dns_udp_server}:${remote_dns_udp_port}"
+				[ -n "${remote_dns_udp_server_2}" ] && _ru_log="${_ru_log},udp://${remote_dns_udp_server_2}:${remote_dns_udp_port_2:-53}"
+				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "${_ru_log}")"
 			;;
 			tcp)
 				json_add_string "remote_dns_tcp_server" "${remote_dns_tcp_server}"
@@ -129,14 +135,16 @@ run_xray() {
 					json_add_string "remote_dns_tcp_server_2" "${remote_dns_tcp_server_2}"
 					json_add_string "remote_dns_tcp_port_2" "${remote_dns_tcp_port_2:-53}"
 				}
-				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "tcp://${remote_dns_tcp_server}:${remote_dns_tcp_port}")"
+				local _rt_log="tcp://${remote_dns_tcp_server}:${remote_dns_tcp_port}"
+				[ -n "${remote_dns_tcp_server_2}" ] && _rt_log="${_rt_log},tcp://${remote_dns_tcp_server_2}:${remote_dns_tcp_port_2:-53}"
+				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "${_rt_log}")"
 			;;
 			doh)
 				local _doh_url=$(echo $remote_dns_doh | awk -F ',' '{print $1}')
-				local _doh_host_port=$(lua_api "get_domain_from_url(\"${_doh_url}\")")
+				local _doh_host_port=$(ucode "${APP_PATH}/api.uc" get_domain_from_url "${_doh_url}")
 				#local _doh_host_port=$(echo $_doh_url | sed "s/https:\/\///g" | awk -F '/' '{print $1}')
 				local _doh_host=$(echo $_doh_host_port | awk -F ':' '{print $1}')
-				local is_ip=$(lua_api "is_ip(\"${_doh_host}\")")
+				local is_ip=$(ucode "${APP_PATH}/api.uc" is_ip "${_doh_host}")
 				local _doh_port=$(echo $_doh_host_port | awk -F ':' '{print $2}')
 				[ -z "${_doh_port}" ] && _doh_port=443
 				local _doh_bootstrap=$(echo $remote_dns_doh | cut -d ',' -sf 2-)
@@ -147,9 +155,9 @@ run_xray() {
 				[ -n "$_doh_bootstrap" ] && json_add_string "remote_dns_doh_ip" "${_doh_bootstrap}"
 				[ -n "${remote_dns_doh_2}" ] && {
 					local _doh_url_2=$(echo $remote_dns_doh_2 | awk -F ',' '{print $1}')
-					local _doh_host_port_2=$(lua_api "get_domain_from_url(\"${_doh_url_2}\")")
+					local _doh_host_port_2=$(ucode "${APP_PATH}/api.uc" get_domain_from_url "${_doh_url_2}")
 					local _doh_host_2=$(echo $_doh_host_port_2 | awk -F ':' '{print $1}')
-					local is_ip_2=$(lua_api "is_ip(\"${_doh_host_2}\")")
+					local is_ip_2=$(ucode "${APP_PATH}/api.uc" is_ip "${_doh_host_2}")
 					local _doh_port_2=$(echo $_doh_host_port_2 | awk -F ':' '{print $2}')
 					[ -z "${_doh_port_2}" ] && _doh_port_2=443
 					local _doh_bootstrap_2=$(echo $remote_dns_doh_2 | cut -d ',' -sf 2-)
@@ -159,7 +167,9 @@ run_xray() {
 					json_add_string "remote_dns_doh_host_2" "${_doh_host_2}"
 					[ -n "$_doh_bootstrap_2" ] && json_add_string "remote_dns_doh_ip_2" "${_doh_bootstrap_2}"
 				}
-				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "${_doh_url}")"
+				local _rh_log="${_doh_url}"
+				[ -n "${_doh_url_2}" ] && _rh_log="${_rh_log},${_doh_url_2}"
+				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "${_rh_log}")"
 			;;
 		esac
 		[ "$remote_fakedns" = "1" ] && {
@@ -174,6 +184,10 @@ run_xray() {
 	}
 	json_add_string "direct_dns_${direct_dns_proto}_server" "${direct_dns_server}"
 	json_add_string "direct_dns_${direct_dns_proto}_port" "${direct_dns_port}"
+	[ -n "${DIRECT_DNS_SERVER_2}" ] && {
+		json_add_string "direct_dns_${direct_dns_proto}_server_2" "${DIRECT_DNS_SERVER_2}"
+		json_add_string "direct_dns_${direct_dns_proto}_port_2" "${DIRECT_DNS_PORT_2:-53}"
+	}
 	json_add_string "direct_dns_query_strategy" "${direct_dns_query_strategy}"
 
 	[ -n "${redir_port}" ] && {
@@ -186,7 +200,7 @@ run_xray() {
 	json_add_string "node" "${node}"
 
 	local _json_arg="$(json_dump)"
-	lua $UTIL_XRAY gen_config "${_json_arg}" > $config_file
+	TOFF_API_LIB=1 ucode $UTIL_XRAY gen_config "${_json_arg}" > $config_file
 
 	test_log_file=$log_file
 	[ "$test_log_file" = "/dev/null" ] && test_log_file="${TMP_PATH}/test.log"
@@ -281,7 +295,7 @@ run_socks() {
 		json_add_string "direct_dns_${DIRECT_DNS_PROTO}_port" "${DIRECT_DNS_PORT}"
 		json_add_string "direct_dns_query_strategy" "${DIRECT_DNS_QUERY_STRATEGY}"
 		local _json_arg="$(json_dump)"
-		lua $UTIL_XRAY gen_config "${_json_arg}" > $config_file
+		TOFF_API_LIB=1 ucode $UTIL_XRAY gen_config "${_json_arg}" > $config_file
 		[ -z "$no_run" ] && ln_run ${QUEUE_RUN} "$XRAY_BIN" "xray" $log_file run -c "$config_file"
 	;;
 	esac
@@ -302,7 +316,7 @@ run_socks() {
 			local util="${UTIL_XRAY}"
 		fi
 		[ -n "${bin}" ] && [ -n "${util}" ] && {
-			lua ${util} gen_proto_config "${_json_arg}" > ${http_config_file}
+			TOFF_API_LIB=1 ucode ${util} gen_proto_config "${_json_arg}" > ${http_config_file}
 			[ -z "$no_run" ] && ln_run ${QUEUE_RUN} "${bin}" ${type} /dev/null run -c ${http_config_file}
 		}
 		unset bin util
@@ -392,7 +406,7 @@ clean_crontab() {
 	touch /etc/crontabs/root
 	#sed -i "/${CONFIG}/d" /etc/crontabs/root >/dev/null 2>&1
 	sed -i "/$(echo "/etc/init.d/${CONFIG}" | sed 's#\/#\\\/#g')/d" /etc/crontabs/root >/dev/null 2>&1
-	sed -i "/$(echo "lua ${APP_PATH}/rule_update.lua log" | sed 's#\/#\\\/#g')/d" /etc/crontabs/root >/dev/null 2>&1
+	sed -i "/$(echo "ucode ${APP_PATH}/rule_update.uc log" | sed 's#\/#\\\/#g')/d" /etc/crontabs/root >/dev/null 2>&1
 
 	busybox pgrep -af "${CONFIG}/" | awk '/tasks\.sh/{print $1}' | xargs kill -9 >/dev/null 2>&1
 	rm -f ${LOCK_PATH}/${CONFIG}_tasks.lock
@@ -466,7 +480,7 @@ start_crontab() {
 		if [ "$rules_update_week_mode" = "8" ]; then
 			update_loop=1
 		else
-			echo "$t ${setsid_cmd}lua $APP_PATH/rule_update.lua log all cron > /dev/null 2>&1 &" >>/etc/crontabs/root
+			echo "$t ${setsid_cmd}ucode $APP_PATH/rule_update.uc log all cron > /dev/null 2>&1 &" >>/etc/crontabs/root
 		fi
 		log_i18n 0 "Scheduled tasks: Auto update rules."
 	fi
@@ -503,7 +517,7 @@ run_copy_dnsmasq() {
 	json_init
 	json_add_string "LISTEN_PORT" "${listen_port}"
 	json_add_string "DNSMASQ_CONF" "${dnsmasq_conf}"
-	lua $APP_PATH/helper_dnsmasq.lua copy_instance "$(json_dump)"
+	ucode $APP_PATH/helper_dnsmasq.uc copy_instance "$(json_dump)"
 
 	json_init
 	json_add_string "FLAG" "${flag}"
@@ -514,7 +528,7 @@ run_copy_dnsmasq() {
 	json_add_string "TUN_DNS" "${tun_dns}"
 	json_add_string "NFTFLAG" "${nftflag:-0}"
 	json_add_string "NO_LOGIC_LOG" "${NO_LOGIC_LOG:-0}"
-	lua $APP_PATH/helper_dnsmasq.lua add_rule "$(json_dump)"
+	ucode $APP_PATH/helper_dnsmasq.uc add_rule "$(json_dump)"
 
 	ln_run 0 "$(first_type dnsmasq)" "dnsmasq_${flag}" "/dev/null" -C ${dnsmasq_conf} -x ${dnsmasq_pid}
 	set_cache_var "ACL_${flag}_dns_port" "${listen_port}"
@@ -553,7 +567,7 @@ acl_node() {
 
 		json_init
 		json_add_string "LOG" "0"
-		lua $APP_PATH/helper_dnsmasq.lua restart "$(json_dump)"
+		ucode $APP_PATH/helper_dnsmasq.uc restart "$(json_dump)"
 	}
 	local run_func
 	[ -n "${XRAY_BIN}" ] && run_func="run_xray"
@@ -586,7 +600,7 @@ acl_node() {
 			if [ "${run_new_dnsmasq}" != "1" ]; then
 				#Rewrite the default DNS service configuration
 				#Modify the default dnsmasq service
-				lua $APP_PATH/helper_dnsmasq.lua stretch
+				ucode $APP_PATH/helper_dnsmasq.uc stretch
 				json_init
 				json_add_string "FLAG" "${flag}"
 				json_add_string "TMP_DNSMASQ_PATH" "${DEFAULT_DNSMASQ_CONF_PATH}"
@@ -596,11 +610,11 @@ acl_node() {
 				json_add_string "TUN_DNS" "${DNSMASQ_TUN_DNS}"
 				json_add_string "NFTFLAG" "${nftflag:-0}"
 				json_add_string "NO_LOGIC_LOG" "${NO_LOGIC_LOG:-0}"
-				lua $APP_PATH/helper_dnsmasq.lua add_rule "$(json_dump)"
+				ucode $APP_PATH/helper_dnsmasq.uc add_rule "$(json_dump)"
 				uci -q add_list dhcp.@dnsmasq[0].addnmount=${DEFAULT_DNSMASQ_CONF_PATH}
 				uci -q commit dhcp
 
-				lua $APP_PATH/helper_dnsmasq.lua logic_restart
+				ucode $APP_PATH/helper_dnsmasq.uc logic_restart
 			fi
 		fi
 		[ "${run_new_dnsmasq}" == "1" ] && {
@@ -671,8 +685,6 @@ stop() {
 	eval_cache_var
 	[ -n "$USE_TABLES" ] && source $APP_PATH/${USE_TABLES}.sh stop
 	delete_ip2route
-	# Kill the SS plugin process
-	# kill_all xray-plugin v2ray-plugin obfs-local shadow-tls
 	local pid_file pid
 	find "$TMP_PATH" -type f -name '*_plugin.pid' 2>/dev/null | while read -r pid_file; do
 		read -r pid < "$pid_file"
@@ -682,7 +694,7 @@ stop() {
 	done
 	busybox pgrep -af "${CONFIG}/monitor\.sh" | xargs -r kill -9 >/dev/null 2>&1
 	busybox pgrep -f "sleep.*(6s|9s|58s)" | xargs -r kill -9 >/dev/null 2>&1
-	busybox pgrep -af "${CONFIG}/" | awk '! /app\.sh|rule_update\.lua|tasks\.sh|ujail/{print $1}' | xargs -r kill -9 >/dev/null 2>&1
+	busybox pgrep -af "${CONFIG}/" | awk '! /app\.sh|rule_update\.uc|tasks\.sh|ujail/{print $1}' | xargs -r kill -9 >/dev/null 2>&1
 	unset V2RAY_LOCATION_ASSET
 	unset XRAY_LOCATION_ASSET
 	unset SS_SYSTEM_DNS_RESOLVER_FORCE_BUILTIN
@@ -704,7 +716,7 @@ stop() {
 
 			json_init
 			json_add_string "LOG" "0"
-			lua $APP_PATH/helper_dnsmasq.lua restart "$(json_dump)"
+			ucode $APP_PATH/helper_dnsmasq.uc restart "$(json_dump)"
 		fi
 		[ -n "${bak_bridge_nf_ipt}" ] && sysctl -w net.bridge.bridge-nf-call-iptables=${bak_bridge_nf_ipt} >/dev/null 2>&1
 		[ -n "${bak_bridge_nf_ip6t}" ] && sysctl -w net.bridge.bridge-nf-call-ip6tables=${bak_bridge_nf_ip6t} >/dev/null 2>&1
@@ -739,7 +751,7 @@ get_direct_dns() {
 	local direct_dns_protocol=$(config_n_get @global[0] direct_dns_protocol)
 	if [ "${direct_dns_protocol}" = "tcp" ] || [ "${direct_dns_protocol}" = "udp" ]; then
 		local DIRECT_DNS=$(config_n_get @global[0] direct_dns)
-		local result=$(lua_api "parseDNS(\"${DIRECT_DNS}\")")
+		local result=$(ucode "${APP_PATH}/api.uc" parseDNS "${DIRECT_DNS}")
 		[ "${result}" != "nil" ] && {
 			DIRECT_DNS_PROTO="${direct_dns_protocol}"
 			DIRECT_DNS_SERVER=$(echo ${result} | awk '{print $1}')
@@ -749,10 +761,12 @@ get_direct_dns() {
 		}
 		local DIRECT_DNS_2=$(config_n_get @global[0] direct_dns_2)
 		[ -n "${DIRECT_DNS_2}" ] && {
-			local result2=$(lua_api "parseDNS(\"${DIRECT_DNS_2}\")")
+			local result2=$(ucode "${APP_PATH}/api.uc" parseDNS "${DIRECT_DNS_2}")
 			[ "${result2}" != "nil" ] && {
 				local s2=$(echo ${result2} | awk '{print $1}')
 				local p2=$(echo ${result2} | awk '{print $2}')
+				DIRECT_DNS_SERVER_2="${s2}"
+				DIRECT_DNS_PORT_2="${p2:-53}"
 				[ "${direct_dns_protocol}" = "udp" ] && [ -n "${DIRECT_DNS_DNSMASQ_SERVER}" ] && DIRECT_DNS_DNSMASQ_SERVER="${DIRECT_DNS_DNSMASQ_SERVER},${s2}#${p2}"
 				RETURN_DNS="${RETURN_DNS:+${RETURN_DNS},}${s2}#${p2}#${direct_dns_protocol}"
 			}

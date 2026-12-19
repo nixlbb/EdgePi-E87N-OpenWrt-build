@@ -21,7 +21,7 @@ while [ "$ENABLED" -eq 1 ]; do
 			escape_cmd="$(echo $cmd_check | sed 's/[^a-zA-Z0-9]/\\&/g')"
 			icount=$(busybox pgrep -f "${escape_cmd}" | wc -l)
 			if [ $icount = 0 ]; then
-				log 0 "${cmd} crashed, restarting."
+				log 0 "${cmd} 已崩溃，正在重启。"
 				eval $(echo "nohup ${cmd} 2>&1 &") >/dev/null 2>&1 &
 			fi
 		done

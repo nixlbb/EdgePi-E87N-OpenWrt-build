@@ -48,7 +48,7 @@ function set_cache_var(k, v) {
 }
 
 function is_ipv4(s) {
-	let m = match(s, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+	let m = match(s, /^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$/);
 	if (!m) return false;
 	for (let i = 1; i <= 4; i++) {
 		let n = int(m[i]);
@@ -73,7 +73,7 @@ function is_iprange(s) {
 	if (slash < 0) return false;
 	let ip = substr(s, 0, slash);
 	let prefix = substr(s, slash + 1);
-	if (!match(prefix, /^\d+$/)) return false;
+	if (!match(prefix, /^[0-9]+$/)) return false;
 	let p = int(prefix);
 	if (is_ipv4(ip)) return p >= 0 && p <= 32;
 	if (is_ipv6(ip)) return p >= 0 && p <= 128;
@@ -90,7 +90,7 @@ function parse_dns(dns) {
 	if (!dns) return [ null, null ];
 	let s = sprintf('%s', dns);
 	// [IPv6]:port
-	let m = match(s, /^\[([0-9a-fA-F:.]+)\]:(\d+)$/);
+	let m = match(s, /^\[([0-9a-fA-F:.]+)\]:([0-9]+)$/);
 	if (m) return [ m[1], int(m[2]) ];
 	// [IPv6]
 	m = match(s, /^\[([0-9a-fA-F:.]+)\]$/);
@@ -98,7 +98,7 @@ function parse_dns(dns) {
 	// bare IPv6
 	if (is_ipv6(s)) return [ s, 53 ];
 	// IPv4:port or host:port
-	m = match(s, /^([^:]+):(\d+)$/);
+	m = match(s, /^([^:]+):([0-9]+)$/);
 	if (m) return [ m[1], int(m[2]) ];
 	return [ s, 53 ];
 }
@@ -134,7 +134,7 @@ function init_acl() {
 					let dr = uci_get('@global[0]', 'dns_redirect') ?? '1';
 					if (dr == '0') {
 						let cp = trim(sprintf('%s', uci_get('@global[0]', 'dns_listen_port') ?? ''));
-						let n = match(cp, /^\d+$/) ? int(cp) : 0;
+						let n = match(cp, /^[0-9]+$/) ? int(cp) : 0;
 						if (n >= 1 && n <= 65535) return sprintf('%d', n);
 					}
 					return get_new_port();

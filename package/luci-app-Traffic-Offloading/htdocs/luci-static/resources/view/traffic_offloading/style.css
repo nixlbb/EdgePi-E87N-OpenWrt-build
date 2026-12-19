@@ -297,3 +297,56 @@
 		padding: 14px;
 	}
 }
+
+/* Collapsible Usage Help Card */
+.toff-help {
+	margin: 0 0 14px 0;
+	border-radius: 10px;
+	border: 1px solid rgba(96, 165, 250, 0.28);
+	background: rgba(59, 130, 246, 0.06);
+	padding: 0;
+	overflow: hidden;
+}
+
+.toff-help > summary {
+	cursor: pointer;
+	padding: 10px 14px;
+	font-size: 0.9rem;
+	font-weight: 600;
+	list-style: none;
+	user-select: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.toff-help > summary::-webkit-details-marker {
+	display: none;
+}
+
+.toff-help > summary::before {
+	content: '▸';
+	font-size: 0.85rem;
+	opacity: 0.8;
+	transition: transform 0.15s ease;
+}
+
+.toff-help[open] > summary::before {
+	transform: rotate(90deg);
+}
+
+.toff-help-body {
+	padding: 0 16px 12px 26px;
+	font-size: 0.85rem;
+	line-height: 1.65;
+	opacity: 0.88;
+}
+
+.toff-help-body ul {
+	margin: 4px 0 0 0;
+	padding-left: 18px;
+}
+
+.toff-help-body li {
+	margin: 3px 0;
+}

@@ -21,7 +21,7 @@ const callCheckApp = rpc.declare({
 const callUpdateApp = rpc.declare({
 	object: 'luci.traffic_offloading',
 	method: 'update_app',
-	params: ['app'],
+	params: ['app', 'force'],
 	expect: {}
 });
 
@@ -37,15 +37,16 @@ function handleCheck(app, label) {
 	});
 }
 
-function handleUpdate(app, label) {
-	return callUpdateApp(app).then(function(res) {
+function handleUpdate(app, label, force) {
+	const action = force ? '强制更新' : '更新';
+	return callUpdateApp(app, !!force).then(function(res) {
 		if (res && res.result) {
-			ui.addNotification(null, E('p', label + ' 更新任务已在后台启动，请前往“运行日志”查看进度。'), 'info');
+			ui.addNotification(null, E('p', label + ' ' + action + '任务已在后台启动，请前往“运行日志”查看进度。'), 'info');
 		} else {
-			ui.addNotification(null, E('p', label + ' 更新启动失败。'), 'error');
+			ui.addNotification(null, E('p', label + ' ' + action + '启动失败。'), 'error');
 		}
 	}).catch(function(err) {
-		ui.addNotification(null, E('p', label + ' 更新异常：' + err.message), 'error');
+		ui.addNotification(null, E('p', label + ' ' + action + '异常：' + err.message), 'error');
 	});
 }
 
@@ -96,7 +97,14 @@ return view.extend({
 		o.inputtitle = '立即更新 Xray';
 		o.inputstyle = 'apply';
 		o.onclick = function() {
-			return handleUpdate('xray', 'Xray');
+			return handleUpdate('xray', 'Xray', false);
+		};
+
+		o = s.option(form.Button, '_force_update_xray', '强制更新 Xray');
+		o.inputtitle = '强制更新 Xray';
+		o.inputstyle = 'negative';
+		o.onclick = function() {
+			return handleUpdate('xray', 'Xray', true);
 		};
 
 		o = s.option(form.DummyValue, '_geoview_ver', 'Geoview 版本');
@@ -118,15 +126,39 @@ return view.extend({
 		o.inputtitle = '立即更新 Geoview';
 		o.inputstyle = 'apply';
 		o.onclick = function() {
-			return handleUpdate('geoview', 'Geoview');
+			return handleUpdate('geoview', 'Geoview', false);
+		};
+
+		o = s.option(form.Button, '_force_update_geoview', '强制更新 Geoview');
+		o.inputtitle = '强制更新 Geoview';
+		o.inputstyle = 'negative';
+		o.onclick = function() {
+			return handleUpdate('geoview', 'Geoview', true);
 		};
 
 		o = s.option(form.Value, 'gh_proxy_url', 'GitHub 代理');
 		o.default = '';
 		o.value('', '关闭（不使用）');
-		o.placeholder = '输入自定义代理地址，或选择关闭';
+		o.value('https://gh-proxy.org', 'https://gh-proxy.org');
+		o.value('https://v4.gh-proxy.org', 'https://v4.gh-proxy.org');
+		o.value('https://cdn.gh-proxy.org', 'https://cdn.gh-proxy.org');
+		o.placeholder = '选择预置地址或输入自定义代理前缀，留空关闭';
 
 		ensureToffCss();
-		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
+		return m.render().then(function(el) {
+			return E('div', { 'class': 'toff-view' }, [
+				el.firstElementChild ? (el.insertBefore(E('details', { 'class': 'toff-help' }, [
+					E('summary', {}, '组件更新使用帮助'),
+					E('div', { 'class': 'toff-help-body' }, [
+						E('ul', {}, [
+							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>支持更新的组件</strong>：仅管理 <code>Xray-core</code> 与 <code>Geoview</code> 两个核心组件，点击“检查更新”、“立即更新”或“强制更新”后请在“运行日志”中查看进度；<strong>强制更新</strong>会跳过版本对比，直接重新下载并覆盖安装当前远端最新版本（适合文件损坏或需要重装时使用）。'; return d; })() ]),
+							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>GitHub 代理</strong>：默认关闭（直连官方 GitHub Releases）。如直连较慢或失败，可在下方下拉中选择预置地址（<code>gh-proxy.org</code> 等），也支持随时直接输入或修改为自定义代理前缀（末尾会自动补 <code>/</code>），<strong>修改后请先点击“保存并应用”</strong>再执行检查或更新。'; return d; })() ]),
+							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>独立配置</strong>：本页面的 GitHub 代理仅作用于组件更新；GeoIP / GeoSite 规则更新请前往“规则管理”单独配置。'; return d; })() ]),
+							E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>存储与空间提示</strong>：更新前会下载临时压缩包并校验解压，请确保路由器 <code>/tmp</code> 与 <code>/usr/bin</code> 有足够可用空间；若 Flash 空间紧张，可按需将路径改至 <code>/tmp</code>（重启后会清空）。'; return d; })() ])
+						])
+					])
+				]), el.querySelector('.cbi-section') || null), el) : el
+			]);
+		});
 	}
 });

@@ -29,7 +29,7 @@ const PROBE_TIMEOUT_MS = 3000;
 const SITES = [
 	{
 		key: 'bytedance', name: '字节跳动', region: 'cn', label: '国内',
-		url: 'https://www.bytedance.com/favicon.ico',
+		url: 'https://lf3-zlink-tos.ugurl.cn',
 		icon: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="8" width="3" height="11" rx="1" fill="#325AB4"/><rect x="8.5" y="11" width="3" height="8" rx="1" fill="#3C8CE7"/><rect x="14" y="13" width="3" height="6" rx="1" fill="#00C8D2"/><rect x="19" y="5" width="3" height="14" rx="1" fill="#325AB4"/></svg>'
 	},
 	{
@@ -333,7 +333,7 @@ return view.extend({
 		}, 5);
 
 		// Run initial check shortly after page renders
-		window.setTimeout(runProbe, 200);
+		window.setTimeout(runProbe, 500);
 
 		return container;
 	}

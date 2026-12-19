@@ -172,6 +172,18 @@ return view.extend({
 		o.depends('mode', '1');
 
 		ensureToffCss();
-		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el.firstElementChild ? (el.insertBefore(E('details', { 'class': 'toff-help' }, [
+				E('summary', {}, '访问控制使用帮助'),
+				E('div', { 'class': 'toff-help-body' }, [
+					E('ul', {}, [
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>生效前提</strong>：必须先在“主要”页面开启“启用访问控制”，本页规则才会生效。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>来源（sources）</strong>：填写要单独控制的设备 IP、网段（CIDR）或 MAC 地址，留空匹配所有未命中前面规则的设备。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>接口（interface）</strong>：可选指定 LAN / VLAN 接口名（如 <code>br-lan</code>），仅对该接口生效。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>模式说明</strong>：可为指定设备设置“不代理（直连）”、“使用默认节点”或“指定单独节点”。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>独立端口与远程 DNS</strong>：可为特定设备单独指定转发/不转发端口及远程 DNS 协议与地址，互不干扰。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>匹配优先级</strong>：规则按列表从上到下顺序匹配，建议把针对单个设备的精确规则放在前面。'; return d; })() ])
+					])
+				])
+			]), el.querySelector('.cbi-section') || null), el) : el ]); });
 	}
 });

@@ -322,7 +322,7 @@ load_acl() {
 					#nft "add rule $NFTABLE_NAME TOFF_OUTPUT_MANGLE_V6 meta l4proto tcp tcp dport 53 counter accept"
 					nft "add rule $NFTABLE_NAME nat_output oif lo meta l4proto udp udp dport 53 counter redirect to :$dns_redirect_port comment \"TOFF_DNS\""
 					nft "add rule $NFTABLE_NAME nat_output oif lo meta l4proto tcp tcp dport 53 counter redirect to :$dns_redirect_port comment \"TOFF_DNS\""
-					log 2 "${msg}$(i18n "DNS will redirected to the dedicated DNS server [%s]." "${dns_redirect_port}")"
+					log 2 "${msg}$(i18n "DNS will be redirected to the dedicated DNS server [%s]." "${dns_redirect_port}")"
 				}
 			fi
 
@@ -492,7 +492,7 @@ load_acl() {
 					nft "add rule $NFTABLE_NAME TOFF_MANGLE_V6 meta l4proto tcp ${_ipt_source} tcp dport 53 counter accept" 2>/dev/null
 					nft "add rule $NFTABLE_NAME TOFF_DNS meta l4proto udp ${_ipt_source} udp dport 53 counter redirect to :$dns_redirect_port comment \"$remarks\""
 					nft "add rule $NFTABLE_NAME TOFF_DNS meta l4proto tcp ${_ipt_source} tcp dport 53 counter redirect to :$dns_redirect_port comment \"$remarks\""
-					log 2 "${msg}$(i18n "DNS will redirected to the dedicated DNS server [%s]." "${dns_redirect_port}")"
+					log 2 "${msg}$(i18n "DNS will be redirected to the dedicated DNS server [%s]." "${dns_redirect_port}")"
 				else
 					nft "add rule $NFTABLE_NAME TOFF_DNS meta l4proto udp ${_ipt_source} udp dport 53 counter return comment \"$remarks\"" 2>/dev/null
 					nft "add rule $NFTABLE_NAME TOFF_DNS meta l4proto tcp ${_ipt_source} tcp dport 53 counter return comment \"$remarks\"" 2>/dev/null
@@ -956,7 +956,7 @@ del_firewall_rule() {
 
 	del_script_mwan3
 
-	[ "$status" = "0" ] && log_i18n 0 "Delete %s rules is complete." "nftables"
+	[ "$status" = "0" ] && log_i18n 0 "Deleted %s rules." "nftables"
 	return "$status"
 }
 

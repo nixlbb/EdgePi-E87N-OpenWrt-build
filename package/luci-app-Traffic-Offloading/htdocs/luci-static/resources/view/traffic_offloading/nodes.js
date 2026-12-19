@@ -639,6 +639,20 @@ return view.extend({
 		o.default = o.disabled;
 
 		ensureToffCss();
-		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el.firstElementChild ? (el.insertBefore(E('details', { 'class': 'toff-help' }, [
+				E('summary', {}, '节点列表使用帮助'),
+				E('div', { 'class': 'toff-help-body' }, [
+					E('ul', {}, [
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>添加普通节点</strong>：点击“添加”，选择协议（VLESS / VMess / Trojan / Shadowsocks / Socks / HTTP / Hysteria2 / WireGuard / MASQUE），填入别名、地址、端口和对应认证参数；传输层与 TLS / REALITY 在“传输与 TLS”标签页填写。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>配置分流节点（_shunt）</strong>：新建或编辑协议为“分流”的节点，切到“分流 / 接口”标签页：'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '\u3000• <strong>默认节点</strong>：未命中任何规则的流量出口（一般选代理节点，或白名单模式选直连）。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '\u3000• <strong>分流规则分组</strong>：留空默认加载“规则管理”里的所有分组；填写如 <code>Direct,Proxy</code> 则仅加载对应分组。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '\u3000• <strong>按规则选出口</strong>：下方会列出每条分流规则，按需选“直连 / 阻断 / 默认节点 / 具体节点”。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '\u3000• <strong>写入直连集合 / Geoview 提取 IP</strong>：建议开启，可让国内 IP 直接由 nftables 放行，降低 Xray CPU 占用。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>自定义接口（_iface）</strong>：填写系统接口名（如 <code>wg0</code>、<code>eth1</code>），让匹配流量从指定接口直出。'; return d; })() ]),
+					E('li', {}, [ (function() { const d = E('span', {}); d.innerHTML = '<strong>链式代理与进阶参数</strong>：可在“高级选项”中设置前置/落地代理（避免循环指向自己）、XUDP、Happy Eyeballs、域名匹配器等；Hysteria2 混淆/带宽、MASQUE/WARP、WS EarlyData、gRPC 心跳、TLS 指纹/证书锁定及 REALITY ML-DSA-65 验签均已接入 <code>util_xray.uc</code>。'; return d; })() ])
+					])
+				])
+			]), el.querySelector('.cbi-section') || null), el) : el ]); });
 	}
 });

@@ -68,15 +68,12 @@ restart() {
 		return 0
 	}
 	local update_status=1
+	local rule_lockdir="${LOCK_PATH}/${CONFIG}_rule.lockdir"
 	for i in $(seq 1 300); do
-		TRAFFIC_OFFLOADING_UPDATE_LOCK="${LOCK_PATH}/${CONFIG}_sub_rule.lock" lua -e '
-			local nixio = require "nixio"
-			local file = nixio.open(os.getenv("TRAFFIC_OFFLOADING_UPDATE_LOCK"), "a")
-			if not file then os.exit(2) end
-			os.exit(file:lock("tlock") and 0 or 1)
-		'
-		update_status=$?
-		[ "$update_status" -ne 1 ] && break
+		if [ ! -d "$rule_lockdir" ]; then
+			update_status=0
+			break
+		fi
 		sleep 2
 	done
 	if [ "$update_status" -ne 0 ]; then
