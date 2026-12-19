@@ -1,5 +1,4 @@
 {
-  "openclash": {
-    "init": "openclash"
-  }
+	"config": "openclash",
+	"init": "openclash"
 }
