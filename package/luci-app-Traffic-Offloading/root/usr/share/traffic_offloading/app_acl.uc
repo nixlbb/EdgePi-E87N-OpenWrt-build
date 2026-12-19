@@ -131,15 +131,21 @@ function init_acl() {
 				socks_port: uci_get('@global[0]', 'node_socks_port'),
 				redir_port: get_new_port(),
 				dns_port: (function() {
-					let cp = trim(sprintf('%s', uci_get('@global[0]', 'dns_listen_port') ?? ''));
-					let n = match(cp, /^\d+$/) ? int(cp) : 0;
-					return (n >= 1 && n <= 65535) ? sprintf('%d', n) : get_new_port();
+					let dr = uci_get('@global[0]', 'dns_redirect') ?? '1';
+					if (dr == '0') {
+						let cp = trim(sprintf('%s', uci_get('@global[0]', 'dns_listen_port') ?? ''));
+						let n = match(cp, /^\d+$/) ? int(cp) : 0;
+						if (n >= 1 && n <= 65535) return sprintf('%d', n);
+					}
+					return get_new_port();
 				})(),
 				direct_dns_query_strategy: uci_get('@global[0]', 'direct_dns_query_strategy') ?? 'UseIP',
 				remote_dns_protocol: uci_get('@global[0]', 'remote_dns_protocol') ?? 'tcp',
 				remote_dns_detour: uci_get('@global[0]', 'remote_dns_detour') ?? 'remote',
 				remote_dns: uci_get('@global[0]', 'remote_dns') ?? '1.1.1.1:53',
+				remote_dns_2: uci_get('@global[0]', 'remote_dns_2') ?? '',
 				remote_dns_doh: uci_get('@global[0]', 'remote_dns_doh') ?? 'https://1.1.1.1/dns-query',
+				remote_dns_doh_2: uci_get('@global[0]', 'remote_dns_doh_2') ?? '',
 				remote_dns_client_ip: uci_get('@global[0]', 'remote_dns_client_ip'),
 				remote_dns_query_strategy: uci_get('@global[0]', 'remote_dns_query_strategy') ?? 'UseIPv4',
 				remote_rewrite_ttl: uci_get('@global[0]', 'remote_rewrite_ttl'),
@@ -198,7 +204,9 @@ function init_acl() {
 						remote_dns_protocol: o.remote_dns_protocol,
 						remote_dns_detour: o.remote_dns_detour,
 						remote_dns: o.remote_dns,
+						remote_dns_2: o.remote_dns_2,
 						remote_dns_doh: o.remote_dns_doh,
+						remote_dns_doh_2: o.remote_dns_doh_2,
 						remote_dns_client_ip: o.remote_dns_client_ip,
 						remote_dns_query_strategy: o.remote_dns_query_strategy,
 						remote_rewrite_ttl: o.remote_rewrite_ttl,
@@ -294,6 +302,9 @@ function acl_app(l) {
 		let dns_pair = parse_dns(v.remote_dns);
 		let dns_server = dns_pair[0];
 		let dns_port = dns_pair[1];
+		let dns_pair_2 = v.remote_dns_2 ? parse_dns(v.remote_dns_2) : [null, null];
+		let dns_server_2 = dns_pair_2[0];
+		let dns_port_2 = dns_pair_2[1];
 
 		add_args(run_args, 'flag', flag);
 		add_args(run_args, 'node', node['.name']);
@@ -307,7 +318,12 @@ function acl_app(l) {
 		add_args(run_args, 'remote_dns_tcp_port', dns_port);
 		add_args(run_args, 'remote_dns_udp_server', dns_server);
 		add_args(run_args, 'remote_dns_udp_port', dns_port);
+		add_args(run_args, 'remote_dns_tcp_server_2', dns_server_2);
+		add_args(run_args, 'remote_dns_tcp_port_2', dns_port_2);
+		add_args(run_args, 'remote_dns_udp_server_2', dns_server_2);
+		add_args(run_args, 'remote_dns_udp_port_2', dns_port_2);
 		add_args(run_args, 'remote_dns_doh', v.remote_dns_doh);
+		add_args(run_args, 'remote_dns_doh_2', v.remote_dns_doh_2);
 		add_args(run_args, 'remote_dns_client_ip', v.remote_dns_client_ip);
 		add_args(run_args, 'remote_dns_detour', v.remote_dns_detour);
 		add_args(run_args, 'remote_dns_query_strategy', v.remote_dns_query_strategy);

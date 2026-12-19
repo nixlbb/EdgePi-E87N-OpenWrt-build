@@ -1,0 +1,299 @@
+/* Traffic Offloading - Unified OpenWrt 25.12 LuCI Layout Styles */
+
+.toff-page {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.toff-hero {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	padding: 16px 20px;
+	border-radius: 12px;
+	border: 1px solid rgba(148, 163, 184, 0.22);
+	background: rgba(15, 23, 42, 0.04);
+}
+
+.toff-hero-title {
+	margin: 0;
+	font-size: 1.35rem;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.toff-hero-sub {
+	margin-top: 4px;
+	font-size: 0.85rem;
+	opacity: 0.72;
+}
+
+.toff-hero-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.toff-kpi-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.toff-kpi-card {
+	padding: 14px 16px;
+	border-radius: 10px;
+	border: 1px solid rgba(148, 163, 184, 0.22);
+	background: rgba(15, 23, 42, 0.03);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.toff-kpi-label {
+	font-size: 0.8rem;
+	opacity: 0.68;
+}
+
+.toff-kpi-value {
+	font-size: 1.05rem;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.toff-dot-live {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	display: inline-block;
+}
+
+.toff-dot-live.is-on {
+	background: #22c55e;
+	box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+}
+
+.toff-dot-live.is-off {
+	background: #ef4444;
+	box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+}
+
+/* Connectivity Monitor Card */
+.toff-probe-panel {
+	border-radius: 12px;
+	border: 1px solid rgba(148, 163, 184, 0.22);
+	background: rgba(15, 23, 42, 0.04);
+	padding: 16px 20px;
+}
+
+.toff-probe-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin-bottom: 14px;
+}
+
+.toff-probe-title {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.toff-probe-controls {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 0.85rem;
+}
+
+.toff-probe-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+	opacity: 0.85;
+	user-select: none;
+}
+
+.toff-probe-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 14px;
+}
+
+.toff-probe-card {
+	padding: 14px 16px;
+	border-radius: 10px;
+	border: 1px solid rgba(148, 163, 184, 0.16);
+	background: rgba(15, 23, 42, 0.06);
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+}
+
+.toff-probe-top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.toff-probe-icon {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.toff-probe-name {
+	font-size: 0.92rem;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.toff-badge {
+	margin-left: auto;
+	font-size: 0.72rem;
+	line-height: 1;
+	padding: 3px 9px;
+	border-radius: 999px;
+	border: 1px solid;
+	flex-shrink: 0;
+	font-weight: 500;
+}
+
+.toff-badge.cn {
+	color: #60a5fa;
+	border-color: rgba(96, 165, 250, 0.55);
+	background: rgba(59, 130, 246, 0.1);
+}
+
+.toff-badge.intl {
+	color: #34d399;
+	border-color: rgba(52, 211, 153, 0.55);
+	background: rgba(16, 185, 129, 0.1);
+}
+
+.toff-probe-bottom {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 18px;
+}
+
+.toff-latency {
+	font-size: 0.88rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	min-width: 48px;
+	flex-shrink: 0;
+}
+
+.toff-spark {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-wrap: nowrap;
+	overflow: hidden;
+}
+
+.toff-spark-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	background: rgba(148, 163, 184, 0.25);
+}
+
+/* Unified layout polish for CBI forms across all pages */
+.toff-view .cbi-map > h2 {
+	margin-bottom: 4px;
+	font-size: 1.3rem;
+}
+
+.toff-view .cbi-map-descr {
+	margin-bottom: 14px;
+	opacity: 0.72;
+	font-size: 0.88rem;
+}
+
+.toff-view .cbi-section {
+	border-radius: 12px;
+	border: 1px solid rgba(148, 163, 184, 0.2);
+	padding: 16px 18px;
+	margin-bottom: 16px;
+}
+
+.toff-view .cbi-section > h3 {
+	margin-top: 0;
+	margin-bottom: 12px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.toff-view .cbi-tabmenu {
+	margin-bottom: 14px;
+	border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+	gap: 6px;
+	display: flex;
+	flex-wrap: wrap;
+}
+
+.toff-view .cbi-value {
+	padding: 8px 0;
+}
+
+.toff-view .table {
+	border-collapse: collapse;
+}
+
+.toff-view .table .tr.table-titles .th {
+	font-size: 0.82rem;
+	opacity: 0.72;
+	font-weight: 600;
+	padding: 8px 10px;
+}
+
+.toff-view .table .tr .td {
+	padding: 9px 10px;
+	vertical-align: middle;
+}
+
+@media (max-width: 1100px) {
+	.toff-kpi-grid,
+	.toff-probe-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 600px) {
+	.toff-kpi-grid,
+	.toff-probe-grid {
+		grid-template-columns: 1fr;
+	}
+	.toff-hero,
+	.toff-probe-panel,
+	.toff-view .cbi-section {
+		padding: 14px;
+	}
+}

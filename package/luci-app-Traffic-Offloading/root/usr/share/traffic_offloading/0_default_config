@@ -18,9 +18,6 @@ dns.google.com 8.8.8.8'
 	option log_node '1'
 	option loglevel 'error'
 
-config global_haproxy
-	option balancing_enable '0'
-
 config global_delay
 	option start_daemon '1'
 	option start_delay '60'
@@ -75,13 +72,12 @@ config nodes 'rulenode'
 	option domainMatcher 'hybrid'
 	option write_ipset_direct '1'
 	option enable_geoview_ip '1'
-	option shunt_group 'CN'
 
 config shunt_rules 'DirectFront'
 	option remarks 'DirectFront'
 	option network 'tcp,udp'
 	option domain_list 'domain:ip233.cn'
-	option group 'CN'
+	option group 'Direct'
 
 config shunt_rules 'ProxyFront'
 	option remarks 'ProxyFront'
@@ -89,7 +85,7 @@ config shunt_rules 'ProxyFront'
 	option domain_list 'domain:www.gstatic.com
 domain:ssl.gstatic.com
 domain:fonts.gstatic.com'
-	option group 'CN'
+	option group 'Proxy'
 
 config shunt_rules 'DirectGame'
 	option remarks 'DirectGame'
@@ -143,7 +139,7 @@ geosite:category-games@cn'
 208.78.164.0/22
 205.185.194.0/24'
 	option network 'tcp,udp'
-	option group 'CN'
+	option group 'Direct'
 
 config shunt_rules 'ProxyGame'
 	option remarks 'ProxyGame'
@@ -189,11 +185,11 @@ steamcloud-eu.storage.googleapis.com
 domain:blizzard.com
 geosite:category-games'
 	option network 'tcp,udp'
-	option group 'CN'
+	option group 'Proxy'
 
 config shunt_rules 'CN'
 	option remarks 'CN'
 	option domain_list 'geosite:cn'
 	option ip_list 'geoip:cn'
 	option network 'tcp,udp'
-	option group 'CN'
+	option group 'Direct'

@@ -17,6 +17,16 @@ function dependsStreamProtocol(o) {
 	});
 }
 
+function ensureToffCss() {
+	if (!document.getElementById('toff-style-css')) {
+		document.head.appendChild(E('link', {
+			id: 'toff-style-css',
+			rel: 'stylesheet',
+			href: L.resource('view/traffic_offloading/style.css')
+		}));
+	}
+}
+
 return view.extend({
 	load: function() {
 		return uci.load('traffic_offloading');
@@ -24,19 +34,20 @@ return view.extend({
 
 	render: function() {
 		const nodes = uci.sections('traffic_offloading', 'nodes') || [];
+		const shuntRules = uci.sections('traffic_offloading', 'shunt_rules') || [];
 		const m = new form.Map('traffic_offloading', '节点列表',
-			'管理 Xray-core 代理节点以及分流/负载均衡/自定义接口。');
+			'管理 Xray-core 代理节点以及分流/自定义接口。');
 
 		const s = m.section(form.GridSection, 'nodes', '节点');
 		s.addremove = true;
-		s.anonymous = false;
+		s.anonymous = true;
 		s.sortable = true;
 		s.modaltitle = '编辑节点';
 		s.nodescriptions = true;
 
 		s.tab('basic', '基础与认证');
 		s.tab('transport', '传输与 TLS');
-		s.tab('special', '分流 / 负载均衡 / 接口');
+		s.tab('special', '分流 / 接口');
 		s.tab('advanced', '高级选项');
 
 		let o;
@@ -63,7 +74,6 @@ return view.extend({
 		o.value('wireguard', 'WireGuard');
 		o.value('masque', 'MASQUE');
 		o.value('_shunt', '分流');
-		o.value('_balancing', '负载均衡');
 		o.value('_iface', '自定义接口');
 		o.textvalue = function(section_id) {
 			const val = this.cfgvalue(section_id);
@@ -78,7 +88,6 @@ return view.extend({
 				wireguard: 'WireGuard',
 				masque: 'MASQUE',
 				_shunt: '分流',
-				_balancing: '负载均衡',
 				_iface: '自定义接口'
 			};
 			return labels[val] || val || '';
@@ -470,20 +479,23 @@ return view.extend({
 		o.depends('use_mldsa65Verify', '1');
 
 		// ================================================================
-		// 分流 / 负载均衡 / 接口
+		// 分流 / 接口
 		// ================================================================
 		o = s.taboption('special', form.ListValue, 'default_node', '默认节点');
 		o.modalonly = true;
 		o.value('_direct', '直连');
 		o.value('_blackhole', '阻断');
 		nodes.forEach(function(n) {
+			if (n.protocol === '_shunt') return;
 			const id = n['.name'];
-			o.value(id, n.remarks ? (n.remarks + ' (' + id + ')') : id);
+			o.value(id, n.remarks || id);
 		});
 		o.depends('protocol', '_shunt');
 
 		o = s.taboption('special', form.Value, 'shunt_group', '分流规则分组');
 		o.modalonly = true;
+		o.placeholder = '留空匹配所有分组；多个分组用逗号分隔，如 Direct,Proxy';
+		o.description = '留空默认加载“规则管理”中的所有分流规则；填写单个或多个分组（英文逗号分隔）则仅加载对应分组规则。';
 		o.depends('protocol', '_shunt');
 
 		o = s.taboption('special', form.ListValue, 'domainStrategy', '域名解析策略');
@@ -493,7 +505,6 @@ return view.extend({
 		o.value('IPIfNonMatch', 'IPIfNonMatch');
 		o.value('IPOnDemand', 'IPOnDemand');
 		o.depends('protocol', '_shunt');
-		o.depends('protocol', '_balancing');
 
 		o = s.taboption('special', form.ListValue, 'domainMatcher', '域名匹配算法');
 		o.modalonly = true;
@@ -502,13 +513,36 @@ return view.extend({
 		o.value('linear', 'linear');
 		o.depends('protocol', '_shunt');
 
-		o = s.taboption('special', form.DynamicList, 'fallback_list', '负载均衡节点列表');
+		o = s.taboption('special', form.Flag, 'write_ipset_direct', '写入直连集合（nftset）');
+		o.default = o.disabled;
 		o.modalonly = true;
-		nodes.forEach(function(n) {
-			const id = n['.name'];
-			o.value(id, n.remarks ? (n.remarks + ' (' + id + ')') : id);
+		o.description = '开启后将直连规则匹配的 IP 写入 nftables 直连集合，减少重复经由 Xray 转发。';
+		o.depends('protocol', '_shunt');
+
+		o = s.taboption('special', form.Flag, 'enable_geoview_ip', '启用 Geoview 提取 IP');
+		o.default = o.disabled;
+		o.modalonly = true;
+		o.description = '开启后启动时使用 Geoview 从 GeoIP 规则预加载直连 IP 段到 nftables 集合。';
+		o.depends('protocol', '_shunt');
+
+		shuntRules.forEach(function(rule) {
+			const ruleId = rule['.name'];
+			const ruleLabel = (rule.remarks || ruleId) + (rule.group ? ' [' + rule.group + ']' : '');
+			const ro = s.taboption('special', form.ListValue, ruleId, '规则：' + ruleLabel);
+			ro.modalonly = true;
+			ro.default = '';
+			ro.value('', '不使用');
+			ro.value('_default', '默认节点');
+			ro.value('_direct', '直连');
+			ro.value('_blackhole', '阻断');
+			nodes.forEach(function(n) {
+				if (n.protocol === '_shunt') return;
+				const id = n['.name'];
+				ro.value(id, n.remarks || id);
+			});
+			ro.depends('protocol', '_shunt');
 		});
-		o.depends('protocol', '_balancing');
+
 
 		o = s.taboption('special', form.Value, 'iface', '网络接口名称');
 		o.modalonly = true;
@@ -530,7 +564,7 @@ return view.extend({
 		o.value('', '无');
 		nodes.forEach(function(n) {
 			const id = n['.name'];
-			o.value(id, n.remarks ? (n.remarks + ' (' + id + ')') : id);
+			o.value(id, n.remarks || id);
 		});
 		o.depends('chain_proxy', '1');
 
@@ -539,7 +573,7 @@ return view.extend({
 		o.value('', '无');
 		nodes.forEach(function(n) {
 			const id = n['.name'];
-			o.value(id, n.remarks ? (n.remarks + ' (' + id + ')') : id);
+			o.value(id, n.remarks || id);
 		});
 		o.depends('chain_proxy', '2');
 
@@ -604,6 +638,7 @@ return view.extend({
 		o.modalonly = true;
 		o.default = o.disabled;
 
-		return m.render();
+		ensureToffCss();
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
 	}
 });

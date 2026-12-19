@@ -11,6 +11,16 @@ const callUpdateRules = rpc.declare({
 	expect: {}
 });
 
+function ensureToffCss() {
+	if (!document.getElementById('toff-style-css')) {
+		document.head.appendChild(E('link', {
+			id: 'toff-style-css',
+			rel: 'stylesheet',
+			href: L.resource('view/traffic_offloading/style.css')
+		}));
+	}
+}
+
 return view.extend({
 	load: function() {
 		return uci.load('traffic_offloading');
@@ -31,8 +41,7 @@ return view.extend({
 		o = s.option(form.Value, 'gh_proxy_url', 'GitHub 代理（规则更新）');
 		o.default = '';
 		o.value('', '关闭（不使用）');
-		o.value('https://gh-proxy.org', 'https://gh-proxy.org');
-		o.value('https://ghfast.top', 'https://ghfast.top');
+		o.placeholder = '输入自定义代理地址，或选择关闭';
 
 		o = s.option(form.Flag, 'geoip_update', '自动更新 GeoIP');
 		o.default = o.enabled;
@@ -87,7 +96,7 @@ return view.extend({
 
 		s = m.section(form.GridSection, 'shunt_rules', '分流规则');
 		s.addremove = true;
-		s.anonymous = false;
+		s.anonymous = true;
 		s.modaltitle = '编辑分流规则';
 
 		o = s.option(form.Value, 'remarks', '别名');
@@ -109,6 +118,7 @@ return view.extend({
 		o.rows = 6;
 		o.modalonly = true;
 
-		return m.render();
+		ensureToffCss();
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
 	}
 });

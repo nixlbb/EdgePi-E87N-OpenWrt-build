@@ -16,6 +16,16 @@ const callClearLog = rpc.declare({
 	expect: {}
 });
 
+function ensureToffCss() {
+	if (!document.getElementById('toff-style-css')) {
+		document.head.appendChild(E('link', {
+			id: 'toff-style-css',
+			rel: 'stylesheet',
+			href: L.resource('view/traffic_offloading/style.css')
+		}));
+	}
+}
+
 return view.extend({
 	load: function() {
 		return callGetLog();
@@ -46,7 +56,8 @@ return view.extend({
 			});
 		}, 5);
 
-		return E('div', { 'class': 'cbi-map' }, [
+		ensureToffCss();
+		return E('div', { 'class': 'cbi-map toff-view' }, [
 			E('h2', {}, '运行日志'),
 			E('div', { 'class': 'cbi-section' }, [
 				E('div', { 'style': 'margin-bottom:8px;' }, [ clearBtn ]),

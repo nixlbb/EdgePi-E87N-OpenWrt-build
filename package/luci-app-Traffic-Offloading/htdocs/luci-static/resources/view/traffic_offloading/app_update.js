@@ -26,23 +26,11 @@ const callUpdateApp = rpc.declare({
 });
 
 function handleCheck(app, label) {
-	ui.addNotification(null, E('p', '正在检查 ' + label + ' 最新版本…'), 'info');
 	return callCheckApp(app).then(function(res) {
-		if (!res || res.code !== 0 || !res.raw) {
-			ui.addNotification(null, E('p', label + ' 检查失败，请确认网络或 GitHub 代理设置。'), 'error');
-			return;
-		}
-		try {
-			const info = JSON.parse(res.raw);
-			if (info.code !== 0) {
-				ui.addNotification(null, E('p', label + ' 检查失败：' + (info.error || '未知错误')), 'error');
-			} else if (info.has_update) {
-				ui.addNotification(null, E('p', label + ' 发现新版本：' + (info.version || '-') + '，可点击“更新 ' + label + '”进行升级。'), 'info');
-			} else {
-				ui.addNotification(null, E('p', label + ' 已是最新版本（' + (info.version || '-') + '）。'), 'info');
-			}
-		} catch (e) {
-			ui.addNotification(null, E('p', label + ' 返回数据解析失败。'), 'error');
+		if (res && res.result) {
+			ui.addNotification(null, E('p', label + ' 版本检查已在后台启动，请前往“运行日志”查看结果。'), 'info');
+		} else {
+			ui.addNotification(null, E('p', label + ' 检查启动失败。'), 'error');
 		}
 	}).catch(function(err) {
 		ui.addNotification(null, E('p', label + ' 检查异常：' + err.message), 'error');
@@ -59,6 +47,16 @@ function handleUpdate(app, label) {
 	}).catch(function(err) {
 		ui.addNotification(null, E('p', label + ' 更新异常：' + err.message), 'error');
 	});
+}
+
+function ensureToffCss() {
+	if (!document.getElementById('toff-style-css')) {
+		document.head.appendChild(E('link', {
+			id: 'toff-style-css',
+			rel: 'stylesheet',
+			href: L.resource('view/traffic_offloading/style.css')
+		}));
+	}
 }
 
 return view.extend({
@@ -126,9 +124,9 @@ return view.extend({
 		o = s.option(form.Value, 'gh_proxy_url', 'GitHub 代理');
 		o.default = '';
 		o.value('', '关闭（不使用）');
-		o.value('https://gh-proxy.org', 'https://gh-proxy.org');
-		o.value('https://ghfast.top', 'https://ghfast.top');
+		o.placeholder = '输入自定义代理地址，或选择关闭';
 
-		return m.render();
+		ensureToffCss();
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
 	}
 });

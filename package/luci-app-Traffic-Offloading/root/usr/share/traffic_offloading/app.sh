@@ -47,7 +47,7 @@ check_run_environment() {
 
 run_xray() {
 	local flag node redir_port socks_address socks_port socks_username socks_password http_address http_port http_username http_password
-	local dns_listen_port direct_dns_query_strategy remote_dns_protocol remote_dns_udp_server remote_dns_udp_port remote_dns_tcp_server remote_dns_tcp_port remote_dns_doh remote_dns_client_ip remote_dns_detour remote_fakedns remote_dns_query_strategy dns_cache
+	local dns_listen_port direct_dns_query_strategy remote_dns_protocol remote_dns_udp_server remote_dns_udp_port remote_dns_tcp_server remote_dns_tcp_port remote_dns_udp_server_2 remote_dns_udp_port_2 remote_dns_tcp_server_2 remote_dns_tcp_port_2 remote_dns_doh remote_dns_doh_2 remote_dns_client_ip remote_dns_detour remote_fakedns remote_dns_query_strategy dns_cache
 	local loglevel log_file config_file
 	eval_set_val $@
 	node_protocol=$(config_n_get $node protocol)
@@ -116,11 +116,19 @@ run_xray() {
 			udp)
 				json_add_string "remote_dns_udp_server" "${remote_dns_udp_server}"
 				json_add_string "remote_dns_udp_port" "${remote_dns_udp_port}"
+				[ -n "${remote_dns_udp_server_2}" ] && {
+					json_add_string "remote_dns_udp_server_2" "${remote_dns_udp_server_2}"
+					json_add_string "remote_dns_udp_port_2" "${remote_dns_udp_port_2:-53}"
+				}
 				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "udp://${remote_dns_udp_server}:${remote_dns_udp_port}")"
 			;;
 			tcp)
 				json_add_string "remote_dns_tcp_server" "${remote_dns_tcp_server}"
 				json_add_string "remote_dns_tcp_port" "${remote_dns_tcp_port}"
+				[ -n "${remote_dns_tcp_server_2}" ] && {
+					json_add_string "remote_dns_tcp_server_2" "${remote_dns_tcp_server_2}"
+					json_add_string "remote_dns_tcp_port_2" "${remote_dns_tcp_port_2:-53}"
+				}
 				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "tcp://${remote_dns_tcp_server}:${remote_dns_tcp_port}")"
 			;;
 			doh)
@@ -137,6 +145,20 @@ run_xray() {
 				json_add_string "remote_dns_doh_url" "${_doh_url}"
 				json_add_string "remote_dns_doh_host" "${_doh_host}"
 				[ -n "$_doh_bootstrap" ] && json_add_string "remote_dns_doh_ip" "${_doh_bootstrap}"
+				[ -n "${remote_dns_doh_2}" ] && {
+					local _doh_url_2=$(echo $remote_dns_doh_2 | awk -F ',' '{print $1}')
+					local _doh_host_port_2=$(lua_api "get_domain_from_url(\"${_doh_url_2}\")")
+					local _doh_host_2=$(echo $_doh_host_port_2 | awk -F ':' '{print $1}')
+					local is_ip_2=$(lua_api "is_ip(\"${_doh_host_2}\")")
+					local _doh_port_2=$(echo $_doh_host_port_2 | awk -F ':' '{print $2}')
+					[ -z "${_doh_port_2}" ] && _doh_port_2=443
+					local _doh_bootstrap_2=$(echo $remote_dns_doh_2 | cut -d ',' -sf 2-)
+					[ "${is_ip_2}" = "true" ] && _doh_bootstrap_2=${_doh_host_2}
+					json_add_string "remote_dns_doh_port_2" "${_doh_port_2}"
+					json_add_string "remote_dns_doh_url_2" "${_doh_url_2}"
+					json_add_string "remote_dns_doh_host_2" "${_doh_host_2}"
+					[ -n "$_doh_bootstrap_2" ] && json_add_string "remote_dns_doh_ip_2" "${_doh_bootstrap_2}"
+				}
 				dns_msg="${dns_msg} $(i18n "Remote DNS: %s" "${_doh_url}")"
 			;;
 		esac
@@ -215,7 +237,7 @@ run_socks() {
 
 	if [ "$type" == "xray" ]; then
 		local protocol=$(config_n_get $node protocol)
-		if [ "$protocol" == "_balancing" ] || [ "$protocol" == "_shunt" ] || [ "$protocol" == "_iface" ] || [ "$protocol" == "_urltest" ]; then
+		if [ "$protocol" == "_shunt" ] || [ "$protocol" == "_iface" ] || [ "$protocol" == "_urltest" ]; then
 			unset error_msg
 		fi
 	fi
@@ -469,13 +491,6 @@ stop_crontab() {
 	#log_i18n 0 "Clear scheduled commands."
 }
 
-start_haproxy() {
-	[ "$(config_n_get @global_haproxy[0] balancing_enable 0)" != "1" ] && return
-	haproxy_path=$TMP_PATH/haproxy
-	haproxy_conf="config.cfg"
-	ucode $APP_PATH/haproxy.uc -path ${haproxy_path} -conf ${haproxy_conf}
-	ln_run 0 "$(first_type haproxy)" haproxy "/dev/null" -f "${haproxy_path}/${haproxy_conf}"
-}
 
 run_copy_dnsmasq() {
 	local flag listen_port local_dns tun_dns default_dns
@@ -614,7 +629,6 @@ start() {
 	export ENABLE_DEPRECATED_GEOIP=true
 	export SS_SYSTEM_DNS_RESOLVER_FORCE_BUILTIN=1
 	ulimit -n 65535
-	start_haproxy
 	start_socks
 	nftflag=0
 	USE_TABLES=""
@@ -712,7 +726,7 @@ get_direct_dns() {
 	DEFAULT_DNS="${DNSMASQ_UPSTREAM_DNS}"
 	[ -z "${DEFAULT_DNS}" ] && DEFAULT_DNS=$(echo -n $ISP_DNS | tr ' ' '\n' | head -2 | tr '\n' ',' | sed 's/,$//')
 	AUTO_DNS=${DEFAULT_DNS:-119.29.29.29}
-	RETURN_DNS=${AUTO_DNS}
+	RETURN_DNS=""
 
 	local AUTO_DNS_1=$(echo ${AUTO_DNS} | awk -F ',' '{print $1}')
 	local AUTO_DNS_2=$(echo ${AUTO_DNS} | awk -F ',' '{print $2}')
@@ -731,7 +745,17 @@ get_direct_dns() {
 			DIRECT_DNS_SERVER=$(echo ${result} | awk '{print $1}')
 			DIRECT_DNS_PORT=$(echo ${result} | awk '{print $2}')
 			[ "${DIRECT_DNS_PROTO}" = "udp" ] && DIRECT_DNS_DNSMASQ_SERVER="${DIRECT_DNS_SERVER}#${DIRECT_DNS_PORT}"
-			RETURN_DNS="${RETURN_DNS},${DIRECT_DNS_SERVER}#${DIRECT_DNS_PORT}#${DIRECT_DNS_PROTO}"
+			RETURN_DNS="${DIRECT_DNS_SERVER}#${DIRECT_DNS_PORT}#${DIRECT_DNS_PROTO}"
+		}
+		local DIRECT_DNS_2=$(config_n_get @global[0] direct_dns_2)
+		[ -n "${DIRECT_DNS_2}" ] && {
+			local result2=$(lua_api "parseDNS(\"${DIRECT_DNS_2}\")")
+			[ "${result2}" != "nil" ] && {
+				local s2=$(echo ${result2} | awk '{print $1}')
+				local p2=$(echo ${result2} | awk '{print $2}')
+				[ "${direct_dns_protocol}" = "udp" ] && [ -n "${DIRECT_DNS_DNSMASQ_SERVER}" ] && DIRECT_DNS_DNSMASQ_SERVER="${DIRECT_DNS_DNSMASQ_SERVER},${s2}#${p2}"
+				RETURN_DNS="${RETURN_DNS:+${RETURN_DNS},}${s2}#${p2}#${direct_dns_protocol}"
+			}
 		}
 	fi
 }

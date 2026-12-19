@@ -209,7 +209,18 @@ gen_shunt_list() {
 			local shunt_ids=$(uci show $CONFIG | grep "=shunt_rules" | awk -F '.' '{print $2}' | awk -F '=' '{print $1}')
 			local shunt_group=$(config_n_get $node shunt_group)
 			for shunt_id in $shunt_ids; do
-				[ "${shunt_group}" != "$(config_n_get ${shunt_id} group)" ] && continue
+				local rule_group="$(config_n_get ${shunt_id} group)"
+				if [ -n "${shunt_group}" ]; then
+					local matched_group=0
+					local old_ifs="$IFS"
+					IFS=','
+					for g in $shunt_group; do
+						g="$(echo "$g" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+						[ "$g" = "$rule_group" ] && matched_group=1 && break
+					done
+					IFS="$old_ifs"
+					[ "$matched_group" = "0" ] && continue
+				fi
 				local shunt_node=$(config_n_get ${node} "${shunt_id}")
 				[ -n "$shunt_node" ] && {
 					local nftset_v4="toff_${node}_${shunt_id}"
@@ -304,7 +315,7 @@ load_acl() {
 			local comment_l="$(i18n "Local")"
 
 			if [ -n "$node" ] && ([ -z "$no_tcp_local_proxy" ] || [ -z "$no_udp_local_proxy" ]); then
-				[ -n "$dns_redirect_port" ] && {
+				[ "$(config_n_get @global[0] dns_redirect "1")" = "1" ] && [ -n "$dns_redirect_port" ] && {
 					#nft "add rule $NFTABLE_NAME TOFF_OUTPUT_MANGLE ip protocol udp udp dport 53 counter accept"
 					#nft "add rule $NFTABLE_NAME TOFF_OUTPUT_MANGLE ip protocol tcp tcp dport 53 counter accept"
 					#nft "add rule $NFTABLE_NAME TOFF_OUTPUT_MANGLE_V6 meta l4proto udp udp dport 53 counter accept"
@@ -474,7 +485,7 @@ load_acl() {
 					fi
 				}
 
-				if ([ -z "$no_tcp_proxy" ] || [ -z "$no_udp_proxy" ]) && [ -n "$dns_redirect_port" ]; then
+				if [ "$(config_n_get @global[0] dns_redirect "1")" = "1" ] && ([ -z "$no_tcp_proxy" ] || [ -z "$no_udp_proxy" ]) && [ -n "$dns_redirect_port" ]; then
 					nft "add rule $NFTABLE_NAME TOFF_MANGLE ip protocol udp ${_ipt_source} udp dport 53 counter accept"
 					nft "add rule $NFTABLE_NAME TOFF_MANGLE ip protocol tcp ${_ipt_source} tcp dport 53 counter accept"
 					nft "add rule $NFTABLE_NAME TOFF_MANGLE_V6 meta l4proto udp ${_ipt_source} udp dport 53 counter accept" 2>/dev/null
@@ -556,13 +567,6 @@ load_acl() {
 	done
 }
 
-filter_haproxy() {
-	[ "$(config_n_get @global_haproxy[0] balancing_enable 0)" != "1" ] && return
-	for item in $(uci show $CONFIG | grep ".lbss=" | cut -d "'" -f 2); do
-		get_host_ip ipv4 $(echo $item | awk -F ":" '{print $1}') 1
-	done | insert_nftset $NFTSET_VPS
-	log_i18n 1 "Add node to the load balancer is directly connected to %s[%s]." "nftset" "${NFTSET_VPS}"
-}
 
 filter_vps_addr() {
 	for server_host in "$@"; do
@@ -740,23 +744,8 @@ add_firewall_rule() {
 	update_lan_sets
 	update_wan_sets
 
-	[ -n "$ISP_DNS" ] && {
-		echo "$ISP_DNS" | insert_nftset $NFTSET_DIRECT
-		for ispip in $ISP_DNS; do
-			log_i18n 1 "$(i18n "Add ISP %s DNS to the whitelist: %s" "IPv4" "${ispip}")"
-		done
-	}
-
-	[ -n "$ISP_DNS6" ] && {
-		echo $ISP_DNS6 | insert_nftset $NFTSET_DIRECT6
-		for ispip6 in $ISP_DNS6; do
-			log_i18n 1 "$(i18n "Add ISP %s DNS to the whitelist: %s" "IPv6" "${ispip6}")"
-		done
-	}
-
 	# Filter all node IPs
 	filter_vpsip > /dev/null 2>&1 &
-	filter_haproxy > /dev/null 2>&1 &
 	# Prevent some conditions
 	filter_vps_addr $(config_n_get $NODE address) > /dev/null 2>&1 &
 	filter_vps_addr $(config_n_get $NODE download_address) > /dev/null 2>&1 &
@@ -776,13 +765,11 @@ add_firewall_rule() {
 
 	nft "add chain $NFTABLE_NAME TOFF_DNS"
 	nft "flush chain $NFTABLE_NAME TOFF_DNS"
-	if [ $(config_n_get @global[0] dns_redirect "1") = "0" ]; then
-		#Only hijack when dest address is local IP
-		nft "insert rule $NFTABLE_NAME dstnat ip saddr @${NFTSET_DIRECT} ip daddr @${NFTSET_LOCAL} jump TOFF_DNS"
-		nft "insert rule $NFTABLE_NAME dstnat ip6 saddr @${NFTSET_DIRECT6} ip6 daddr @${NFTSET_LOCAL6} jump TOFF_DNS"
-	else
+	if [ "$(config_n_get @global[0] dns_redirect "1")" = "1" ]; then
 		nft "insert rule $NFTABLE_NAME dstnat ip saddr @${NFTSET_DIRECT} jump TOFF_DNS"
 		nft "insert rule $NFTABLE_NAME dstnat ip6 saddr @${NFTSET_DIRECT6} jump TOFF_DNS"
+	else
+		log 2 "DNS 劫持已关闭，跳过 dstnat 53 端口重定向规则。"
 	fi
 
 	# for ipv4 ipv6 tproxy mark
@@ -1016,7 +1003,6 @@ stop() {
 		log_i18n 0 "Clear %s." "NFTSet"
 		uci -q delete ${CONFIG}.@global[0].flush_set
 		uci -q commit ${CONFIG}
-		rm -rf $TMP_PATH2/singbox*
 		rm -rf $TMP_PATH2/geo_output
 	fi
 	flush_include 2>/dev/null || :

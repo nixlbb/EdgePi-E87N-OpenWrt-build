@@ -1020,6 +1020,14 @@ function gen_config(var)
 	local remote_dns_doh_host = var["remote_dns_doh_host"]
 	local remote_dns_doh_ip = var["remote_dns_doh_ip"]
 	local remote_dns_doh_port = var["remote_dns_doh_port"]
+	local remote_dns_udp_server_2 = var["remote_dns_udp_server_2"]
+	local remote_dns_udp_port_2 = var["remote_dns_udp_port_2"]
+	local remote_dns_tcp_server_2 = var["remote_dns_tcp_server_2"]
+	local remote_dns_tcp_port_2 = var["remote_dns_tcp_port_2"]
+	local remote_dns_doh_url_2 = var["remote_dns_doh_url_2"]
+	local remote_dns_doh_host_2 = var["remote_dns_doh_host_2"]
+	local remote_dns_doh_ip_2 = var["remote_dns_doh_ip_2"]
+	local remote_dns_doh_port_2 = var["remote_dns_doh_port_2"]
 	local remote_dns_fake = var["remote_dns_fake"]
 	local remote_dns_query_strategy = var["remote_dns_query_strategy"]
 	local remote_dns_detour = var["remote_dns_detour"]
@@ -1240,15 +1248,9 @@ function gen_config(var)
 			if is_new_node then
 				local fallback_node = get_node_by_id(fallback_node_id)
 				if fallback_node then
-					if fallback_node.protocol ~= "_balancing" then
-						local outboundTag = gen_outbound_get_tag(flag, fallback_node, fallback_node_id, { fragment = xray_settings.fragment == "1" or nil, noise = xray_settings.noise == "1" or nil })
-						if outboundTag then
-							fallback_node_tag = outboundTag
-						end
-					else
-						if gen_balancer(fallback_node) then
-							fallback_node_tag = fallback_node_id
-						end
+					local outboundTag = gen_outbound_get_tag(flag, fallback_node, fallback_node_id, { fragment = xray_settings.fragment == "1" or nil, noise = xray_settings.noise == "1" or nil })
+					if outboundTag then
+						fallback_node_tag = outboundTag
 					end
 				end
 			end
@@ -1319,15 +1321,7 @@ function gen_config(var)
 				local preproxy_node = get_node_by_id(node.preproxy_node)
 				if preproxy_node then
 					local preproxy_outbound, exist
-					if preproxy_node.protocol == "_balancing" then
-						local balancer_tag, loopback_outbound = gen_balancer(preproxy_node)
-						if loopback_outbound then
-							preproxy_outbound = loopback_outbound
-							exist = true
-						end
-					else
-						preproxy_outbound = gen_outbound(node[".name"], preproxy_node)
-					end
+					preproxy_outbound = gen_outbound(node[".name"], preproxy_node)
 					if preproxy_outbound then
 						outbound.tag = preproxy_outbound.tag .. " -> " .. outbound.tag
 						outbound.streamSettings = outbound.streamSettings or {}
@@ -1424,14 +1418,7 @@ function gen_config(var)
 					break
 				end
 			end
-			if node.protocol == "_balancing" then
-				local balancer_tag, loopback_outbound = gen_balancer(node, tag)
-				if loopback_outbound then
-					outbound = loopback_outbound
-					node[".name"] = outbound.tag
-					has_add_outbound = true
-				end
-			elseif node.protocol == "_iface" then
+			if node.protocol == "_iface" then
 				if node.iface then
 					outbound = {
 						tag = tag,
@@ -1528,8 +1515,18 @@ function gen_config(var)
 			end
 
 			--shunt rule
+			local node_shunt_groups = nil
+			if node["shunt_group"] and node["shunt_group"]:match("%S") then
+				node_shunt_groups = {}
+				for g in string.gmatch(node["shunt_group"], "[^,]+") do
+					local trimmed = g:match("^%s*(.-)%s*$")
+					if trimmed ~= "" then
+						node_shunt_groups[trimmed] = true
+					end
+				end
+			end
 			api.uci_foreach_c("shunt_rules", function(e)
-				if node["shunt_group"] ~= e.group then
+				if node_shunt_groups and not node_shunt_groups[e.group or ""] then
 					return
 				end
 				local outboundTag = gen_shunt_node(e[".name"])
@@ -1794,6 +1791,35 @@ function gen_config(var)
 			table.insert(dns_servers, {
 				outboundTag = remote_dns_detour == "direct" and "direct" or nil,
 				server = _remote_dns
+			})
+		end
+
+		local _remote_dns_2 = {
+			tag = remote_dns_tag .. "-2",
+			queryStrategy = (remote_dns_query_strategy and remote_dns_query_strategy ~= "") and remote_dns_query_strategy or "UseIPv4"
+		}
+		if remote_dns_udp_server_2 and remote_dns_udp_server_2 ~= "" then
+			_remote_dns_2.address = remote_dns_udp_server_2
+			_remote_dns_2.port = tonumber(remote_dns_udp_port_2) or 53
+		end
+		if remote_dns_tcp_server_2 and remote_dns_tcp_server_2 ~= "" then
+			if api.is_ipv6(remote_dns_tcp_server_2) then
+				remote_dns_tcp_server_2 = api.get_ipv6_full(remote_dns_tcp_server_2)
+			end
+			_remote_dns_2.address = "tcp://" .. remote_dns_tcp_server_2 .. ":" .. (tonumber(remote_dns_tcp_port_2) or 53)
+			_remote_dns_2.port = tonumber(remote_dns_tcp_port_2) or 53
+		end
+		if remote_dns_doh_url_2 and remote_dns_doh_url_2 ~= "" and remote_dns_doh_host_2 and remote_dns_doh_host_2 ~= "" then
+			if remote_dns_doh_ip_2 and remote_dns_doh_host_2 ~= remote_dns_doh_ip_2 and not api.is_ip(remote_dns_doh_host_2) then
+				dns.hosts[remote_dns_doh_host_2] = remote_dns_doh_ip_2
+			end
+			_remote_dns_2.address = remote_dns_doh_url_2
+			_remote_dns_2.port = tonumber(remote_dns_doh_port_2) or 443
+		end
+		if _remote_dns_2.address then
+			table.insert(dns_servers, {
+				outboundTag = remote_dns_detour == "direct" and "direct" or nil,
+				server = _remote_dns_2
 			})
 		end
 

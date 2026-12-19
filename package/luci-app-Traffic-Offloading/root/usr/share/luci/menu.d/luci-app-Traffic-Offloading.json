@@ -14,12 +14,28 @@
       }
     }
   },
-  "admin/services/traffic_offloading/settings": {
-    "title": "基本设置",
+  "admin/services/traffic_offloading/status": {
+    "title": "状态",
     "order": 10,
     "action": {
       "type": "view",
+      "path": "traffic_offloading/status"
+    }
+  },
+  "admin/services/traffic_offloading/settings": {
+    "title": "主要",
+    "order": 15,
+    "action": {
+      "type": "view",
       "path": "traffic_offloading/settings"
+    }
+  },
+  "admin/services/traffic_offloading/dns": {
+    "title": "DNS",
+    "order": 18,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/dns"
     }
   },
   "admin/services/traffic_offloading/nodes": {
@@ -36,14 +52,6 @@
     "action": {
       "type": "view",
       "path": "traffic_offloading/other"
-    }
-  },
-  "admin/services/traffic_offloading/haproxy": {
-    "title": "负载均衡",
-    "order": 40,
-    "action": {
-      "type": "view",
-      "path": "traffic_offloading/haproxy"
     }
   },
   "admin/services/traffic_offloading/rules": {

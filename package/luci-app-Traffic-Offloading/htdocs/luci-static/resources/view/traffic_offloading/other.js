@@ -3,21 +3,19 @@
 'require form';
 'require uci';
 
-function addWeekOptions(o) {
-	o.value('', '关闭');
-	o.value('0', '每天');
-	o.value('1', '周一');
-	o.value('2', '周二');
-	o.value('3', '周三');
-	o.value('4', '周四');
-	o.value('5', '周五');
-	o.value('6', '周六');
-	o.value('7', '周日');
-}
-
 function addHourOptions(o) {
 	for (let h = 0; h < 24; h++) {
 		o.value(String(h), h + ':00');
+	}
+}
+
+function ensureToffCss() {
+	if (!document.getElementById('toff-style-css')) {
+		document.head.appendChild(E('link', {
+			id: 'toff-style-css',
+			rel: 'stylesheet',
+			href: L.resource('view/traffic_offloading/style.css')
+		}));
 	}
 }
 
@@ -27,7 +25,6 @@ return view.extend({
 	},
 
 	render: function() {
-		const nodes = uci.sections('traffic_offloading', 'nodes') || [];
 		const m = new form.Map('traffic_offloading', '其他设置',
 			'转发（nftables/TProxy）、延迟与定时任务、Xray 嗅探、其他选项及本地 Socks5 设置。');
 
@@ -79,6 +76,14 @@ return view.extend({
 		o = s.option(form.DynamicList, 'direct_groups', '直连系统用户组（本机代理排除）');
 		o.placeholder = '例如 nogroup';
 
+		// Xray 设置
+		s = m.section(form.NamedSection, '@global_xray[0]', 'global_xray', 'Xray 设置');
+		s.anonymous = true;
+		s.addremove = false;
+
+		o = s.option(form.Flag, 'sniffing_override_dest', '嗅探覆盖目标地址');
+		o.default = o.disabled;
+
 		// 延迟与定时
 		s = m.section(form.NamedSection, '@global_delay[0]', 'global_delay', '延迟与定时任务');
 		s.anonymous = true;
@@ -90,20 +95,6 @@ return view.extend({
 		o = s.option(form.Value, 'start_delay', '开机延迟启动（秒）');
 		o.datatype = 'uinteger';
 		o.default = '60';
-
-		o = s.option(form.ListValue, 'start_week_mode', '定时启动 - 周期');
-		addWeekOptions(o);
-
-		o = s.option(form.ListValue, 'start_time_mode', '定时启动 - 时间');
-		addHourOptions(o);
-		o.depends({ start_week_mode: '', '!reverse': true });
-
-		o = s.option(form.ListValue, 'stop_week_mode', '定时停止 - 周期');
-		addWeekOptions(o);
-
-		o = s.option(form.ListValue, 'stop_time_mode', '定时停止 - 时间');
-		addHourOptions(o);
-		o.depends({ stop_week_mode: '', '!reverse': true });
 
 		o = s.option(form.ListValue, 'restart_week_mode', '定时重启 - 周期');
 		o.value('', '关闭');
@@ -133,14 +124,6 @@ return view.extend({
 		o.default = '6';
 		o.depends('restart_week_mode', '8');
 
-		// Xray 设置
-		s = m.section(form.NamedSection, '@global_xray[0]', 'global_xray', 'Xray 设置');
-		s.anonymous = true;
-		s.addremove = false;
-
-		o = s.option(form.Flag, 'sniffing_override_dest', '嗅探覆盖目标地址');
-		o.default = o.disabled;
-
 		// 其他设置
 		s = m.section(form.NamedSection, '@global_other[0]', 'global_other', '其他选项');
 		s.anonymous = true;
@@ -156,29 +139,7 @@ return view.extend({
 		o = s.option(form.Value, 'url_test_url', '测速 URL');
 		o.default = 'https://www.gstatic.com/generate_204';
 
-		// Socks 监听
-		s = m.section(form.GridSection, 'socks', 'Socks 配置');
-		s.addremove = true;
-		s.anonymous = true;
-
-		o = s.option(form.Flag, 'enabled', '启用');
-		o.default = o.enabled;
-		o.editable = true;
-
-		o = s.option(form.Value, 'port', '监听端口');
-		o.datatype = 'port';
-		o.rmempty = false;
-
-		o = s.option(form.ListValue, 'node', '节点');
-		o.value('', '关闭（不使用）');
-		nodes.forEach(function(n) {
-			const id = n['.name'];
-			o.value(id, n.remarks ? (n.remarks + ' (' + id + ')') : id);
-		});
-
-		o = s.option(form.Flag, 'enable_autoswitch', '自动切换');
-		o.default = o.disabled;
-
-		return m.render();
+		ensureToffCss();
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
 	}
 });

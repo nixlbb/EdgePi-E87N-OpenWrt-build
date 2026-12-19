@@ -32,7 +32,7 @@ uci commit firewall
 
 [ ! -s "/etc/config/traffic_offloading" ] && cp -f /usr/share/traffic_offloading/0_default_config /etc/config/traffic_offloading
 
-chmod +x /usr/bin/xray /etc/init.d/traffic_offloading /etc/hotplug.d/iface/98-traffic_offloading /etc/hotplug.d/ntp/30-traffic_offloading-resync /usr/share/traffic_offloading/*.sh /usr/share/traffic_offloading/*.uc 2>/dev/null
+chmod +x /usr/bin/xray /usr/bin/geoview /etc/init.d/traffic_offloading /etc/hotplug.d/iface/98-traffic_offloading /etc/hotplug.d/ntp/30-traffic_offloading-resync /usr/share/traffic_offloading/*.sh /usr/share/traffic_offloading/*.uc 2>/dev/null
 
 rm -rf /tmp/etc/traffic_offloading_tmp
 

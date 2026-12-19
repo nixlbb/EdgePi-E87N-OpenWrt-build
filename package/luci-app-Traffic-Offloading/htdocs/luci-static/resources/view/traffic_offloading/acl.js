@@ -3,6 +3,16 @@
 'require form';
 'require uci';
 
+function ensureToffCss() {
+	if (!document.getElementById('toff-style-css')) {
+		document.head.appendChild(E('link', {
+			id: 'toff-style-css',
+			rel: 'stylesheet',
+			href: L.resource('view/traffic_offloading/style.css')
+		}));
+	}
+}
+
 return view.extend({
 	load: function() {
 		return uci.load('traffic_offloading');
@@ -59,7 +69,7 @@ return view.extend({
 		o.value('', '无');
 		nodes.forEach(function(n) {
 			const id = n['.name'];
-			o.value(id, n.remarks ? (n.remarks + ' (' + id + ')') : id);
+			o.value(id, n.remarks || id);
 		});
 		o.depends('mode', '1');
 
@@ -161,6 +171,7 @@ return view.extend({
 		o.modalonly = true;
 		o.depends('mode', '1');
 
-		return m.render();
+		ensureToffCss();
+		return m.render().then(function(el) { return E('div', { 'class': 'toff-view' }, [ el ]); });
 	}
 });
