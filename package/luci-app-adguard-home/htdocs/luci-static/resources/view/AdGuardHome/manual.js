@@ -117,7 +117,7 @@ return view.extend({
 					return common.helper([ 'check-config', binpath, common.FILES.tmpConfig ]).then(function(res) {
 						if (res.code !== 0) {
 							var msg = ((res.stderr || '') + (res.stdout || '')).trim() ||
-								_('Configuration check failed');
+								'配置校验失败';
 							ui.addNotification(null, E('p', [ msg ]), 'error');
 							throw new Error(msg);
 						}
@@ -181,13 +181,13 @@ return view.extend({
 						nodes.push(E('button', {
 							'class': 'btn cbi-button cbi-button-apply',
 							'click': reloadConfig
-						}, [ _('Reload Config') ]));
+						}, [ '重新载入配置' ]));
 					}
 
 					nodes.push(E('button', {
 						'class': 'btn cbi-button',
 						'click': useTemplate
-					}, [ _('Use template') ]));
+					}, [ '使用模板' ]));
 
 					if (container)
 						insertAfter(E('div', {
@@ -216,7 +216,7 @@ return view.extend({
 				common.fileExists(binpath).then(function(exists) {
 					if (!exists && container) {
 						insertAfter(E('div', { 'class': 'cbi-value-description' },
-							_('WARNING!!! no bin found apply config will not be test')), container);
+							'警告！！！未找到执行文件，提交配置将不会进行校验'), container);
 					}
 				});
 			});

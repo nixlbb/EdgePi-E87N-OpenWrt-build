@@ -2,7 +2,29 @@ module("luci.traffic_offloading.api", package.seeall)
 appname = "traffic_offloading"
 c_config = "traffic_offloading"
 s_config = "traffic_offloading_server"
-local com = require "luci.traffic_offloading.com"
+local com = {
+	order = { "geoview", "xray" },
+	xray = {
+		name = "Xray",
+		repo = "XTLS/Xray-core",
+		get_url = function(self) return "https://api.github.com/repos/" .. self.repo .. "/releases?per_page=1" end,
+		cmd_version = "version | awk '{print $2}' | sed -n 1P",
+		zipped = true,
+		default_path = "/usr/bin/xray",
+		match_fmt_str = "linux%%-%s",
+		file_tree = { x86_64 = "64", x86 = "32", mips = "mips32", mipsel = "mips32le", mips64el = "mips64le" }
+	},
+	geoview = {
+		name = "Geoview",
+		repo = "snowie2000/geoview",
+		get_url = function(self) return "https://api.github.com/repos/" .. self.repo .. "/releases/latest" end,
+		cmd_version = '-version 2>/dev/null | awk \'NR==1 && $1=="Geoview" {print $2}\'',
+		zipped = false,
+		default_path = "/usr/bin/geoview",
+		match_fmt_str = "linux%%-%s",
+		file_tree = { mipsel = "mipsle", mips64el = "mips64le" }
+	}
+}
 nixio = require "nixio"
 require "nixio.util"
 fs = require "nixio.fs"
@@ -669,7 +691,6 @@ function get_node_name(node_id)
 		if e.type and e.remarks then
 			if e.protocol and (e.protocol == "_balancing" or e.protocol == "_shunt" or e.protocol == "_iface") then
 				local type_name = e.type
-				if e.type == "sing-box" then type_name = "Sing-Box" end
 				local remark = "%s：[%s] " % {type_name .. " " .. i18n.translatef(e.protocol), e.remarks}
 				return remark
 			end
@@ -687,7 +708,6 @@ function get_valid_nodes()
 		e.id = e[".name"]
 		if e.type and e.remarks then
 			local type_name = e.type
-			if e.type == "sing-box" then type_name = "Sing-Box" end
 			if e.protocol and (e.protocol == "_balancing" or e.protocol == "_shunt" or e.protocol == "_iface" or e.protocol == "_urltest") then
 				e["remark"] = trim("%s：[%s]" % {type_name .. " " .. i18n.translatef(e.protocol), e.remarks})
 				e["node_type"] = "special"
@@ -702,7 +722,7 @@ function get_valid_nodes()
 			if (port and e.address) or is_realm then
 				local address = e.address
 				if is_ip(address) or datatypes.hostname(address) or is_realm then
-					if (e.type == "sing-box" or e.type == "Xray") and e.protocol then
+					if e.type == "Xray" and e.protocol then
 						local protocol = e.protocol
 						if protocol == "vmess" then
 							protocol = "VMess"
@@ -795,11 +815,10 @@ function get_node_remarks(n)
 	local remarks = ""
 	if n then
 		local type_name = n.type
-		if n.type == "sing-box" then type_name = "Sing-Box" end
 		if n.protocol and (n.protocol == "_balancing" or n.protocol == "_shunt" or n.protocol == "_iface" or n.protocol == "_urltest") then
 			remarks = trim("%s：[%s]" % {type_name .. " " .. i18n.translatef(n.protocol), n.remarks})
 		else
-			if (n.type == "sing-box" or n.type == "Xray") and n.protocol then
+			if n.type == "Xray" and n.protocol then
 				local protocol = n.protocol
 				if protocol == "vmess" then
 					protocol = "VMess"
@@ -1007,14 +1026,8 @@ end
 
 function get_app_version(app_name, file)
 	if file == nil then file = get_app_path(app_name) end
-	local version = get_bin_version_cache(file, com[app_name].cmd_version, app_name == "sing-box")
+	local version = get_bin_version_cache(file, com[app_name].cmd_version, false)
 	return version
-end
-
-function get_singbox_tags()
-	local file = get_app_path("sing-box")
-	local _, tags = get_bin_version_cache(file, com["sing-box"].cmd_version, true)
-	return tags or ""
 end
 
 function is_file(path)
@@ -2323,17 +2336,6 @@ function gen_wireguard_key()
 	local xray = finded_com("xray")
 	if xray then
 		local result = sys.exec(xray .. " wg | awk -F ': ' '{print $2}'")
-		local s = split(result, "\n")
-		local private_key = s[1]
-		local public_key = s[2]
-		return {
-			private_key = private_key,
-			public_key = public_key
-		}
-	end
-	local sb = finded_com("sing-box")
-	if sb then
-		local result = sys.exec(sb .. " generate wg-keypair | awk '{print $2}'")
 		local s = split(result, "\n")
 		local private_key = s[1]
 		local public_key = s[2]

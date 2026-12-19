@@ -1,0 +1,81 @@
+{
+  "admin/services/traffic_offloading": {
+    "title": "流量分流",
+    "order": 1,
+    "action": {
+      "type": "firstchild"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-Traffic-Offloading"
+      ],
+      "uci": {
+        "traffic_offloading": true
+      }
+    }
+  },
+  "admin/services/traffic_offloading/settings": {
+    "title": "基本设置",
+    "order": 10,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/settings"
+    }
+  },
+  "admin/services/traffic_offloading/nodes": {
+    "title": "节点列表",
+    "order": 20,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/nodes"
+    }
+  },
+  "admin/services/traffic_offloading/other": {
+    "title": "其他设置",
+    "order": 30,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/other"
+    }
+  },
+  "admin/services/traffic_offloading/haproxy": {
+    "title": "负载均衡",
+    "order": 40,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/haproxy"
+    }
+  },
+  "admin/services/traffic_offloading/rules": {
+    "title": "规则管理",
+    "order": 50,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/rules"
+    }
+  },
+  "admin/services/traffic_offloading/acl": {
+    "title": "访问控制",
+    "order": 60,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/acl"
+    }
+  },
+  "admin/services/traffic_offloading/app_update": {
+    "title": "组件更新",
+    "order": 70,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/app_update"
+    }
+  },
+  "admin/services/traffic_offloading/log": {
+    "title": "运行日志",
+    "order": 80,
+    "action": {
+      "type": "view",
+      "path": "traffic_offloading/log"
+    }
+  }
+}

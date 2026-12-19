@@ -7,7 +7,9 @@
       ],
       "ubus": {
         "luci.traffic_offloading": [
-          "status"
+          "status",
+          "get_log",
+          "check_app"
         ]
       }
     },
@@ -18,7 +20,10 @@
       "ubus": {
         "luci.traffic_offloading": [
           "restart",
-          "stop"
+          "stop",
+          "clear_log",
+          "update_rules",
+          "update_app"
         ]
       }
     }

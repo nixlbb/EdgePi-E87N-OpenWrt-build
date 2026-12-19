@@ -1,0 +1,333 @@
+#!/usr/bin/env ucode
+'use strict';
+
+import * as fs from 'fs';
+import { cursor } from 'uci';
+
+const APPNAME = 'traffic_offloading';
+const C_CONFIG = 'traffic_offloading';
+const TMP_PATH = '/tmp/etc/' + APPNAME;
+const TMP_ACL_PATH = TMP_PATH + '/acl';
+const UTILS_SH = '/usr/share/' + APPNAME + '/utils.sh';
+
+let uci = cursor();
+let VAR = {};
+let D = {};
+let L = {
+	acl: [],
+	node: {},
+	node_order: []
+};
+
+function sh_quote(s) {
+	return "'" + replace(sprintf('%s', s ?? ''), /'/g, "'\\''") + "'";
+}
+
+function sh_exec(cmd) {
+	let p = fs.popen(cmd, 'r');
+	if (!p) return '';
+	let out = p.read('all') ?? '';
+	p.close();
+	return trim(out);
+}
+
+function uci_get(section, option) {
+	if (!section) return null;
+	if (option != null)
+		return uci.get(C_CONFIG, section, option);
+	return uci.get_all(C_CONFIG, section);
+}
+
+function get_new_port() {
+	return sh_exec(sprintf('. %s ; get_new_port auto tcp,udp', sh_quote(UTILS_SH)));
+}
+
+function set_cache_var(k, v) {
+	if (k == null || v == null) return;
+	system(sprintf('. %s ; set_cache_var %s %s', sh_quote(UTILS_SH), sh_quote(k), sh_quote(v)));
+}
+
+function is_ipv4(s) {
+	let m = match(s, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+	if (!m) return false;
+	for (let i = 1; i <= 4; i++) {
+		let n = int(m[i]);
+		if (n < 0 || n > 255) return false;
+	}
+	return true;
+}
+
+function is_ipv6(s) {
+	if (index(s, ':') < 0) return false;
+	if (!match(s, /^[0-9a-fA-F:.\[\]]+$/)) return false;
+	let bare = replace(s, /^\[(.*)\]$/, '$1');
+	return index(bare, ':') >= 0 && match(bare, /^[0-9a-fA-F:.]+$/) != null;
+}
+
+function is_mac(s) {
+	return match(s, /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/) != null;
+}
+
+function is_iprange(s) {
+	let slash = index(s, '/');
+	if (slash < 0) return false;
+	let ip = substr(s, 0, slash);
+	let prefix = substr(s, slash + 1);
+	if (!match(prefix, /^\d+$/)) return false;
+	let p = int(prefix);
+	if (is_ipv4(ip)) return p >= 0 && p <= 32;
+	if (is_ipv6(ip)) return p >= 0 && p <= 128;
+	return false;
+}
+
+function ip_or_mac(s) {
+	if (is_ipv4(s) || is_ipv6(s)) return 'ip';
+	if (is_mac(s)) return 'mac';
+	return null;
+}
+
+function parse_dns(dns) {
+	if (!dns) return [ null, null ];
+	let s = sprintf('%s', dns);
+	// [IPv6]:port
+	let m = match(s, /^\[([0-9a-fA-F:.]+)\]:(\d+)$/);
+	if (m) return [ m[1], int(m[2]) ];
+	// [IPv6]
+	m = match(s, /^\[([0-9a-fA-F:.]+)\]$/);
+	if (m) return [ m[1], 53 ];
+	// bare IPv6
+	if (is_ipv6(s)) return [ s, 53 ];
+	// IPv4:port or host:port
+	m = match(s, /^([^:]+):(\d+)$/);
+	if (m) return [ m[1], int(m[2]) ];
+	return [ s, 53 ];
+}
+
+function add_args(t, k, v) {
+	if (!t || !k || v == null || v == '') return;
+	push(t, k + '="' + sprintf('%s', v) + '"');
+}
+
+function init_acl() {
+	D.flag = 'acl_default';
+	D.remarks = 'Default';
+	D.tcp_no_redir_ports = uci_get('@global_forwarding[0]', 'tcp_no_redir_ports');
+	D.udp_no_redir_ports = uci_get('@global_forwarding[0]', 'udp_no_redir_ports');
+	D.tcp_redir_ports = uci_get('@global_forwarding[0]', 'tcp_redir_ports');
+	D.udp_redir_ports = uci_get('@global_forwarding[0]', 'udp_redir_ports');
+	D.node = uci_get('@global[0]', 'node');
+	D.local_proxy = uci_get('@global[0]', 'localhost_proxy');
+	D.client_proxy = uci_get('@global[0]', 'client_proxy');
+
+	if (D.node) {
+		let node = uci_get(D.node);
+		if (node && node['.type'] == 'nodes') {
+			let n = {
+				config: node,
+				enabled: uci_get('@global[0]', 'enabled') ?? '0',
+				log: uci_get('@global[0]', 'log_node') ?? '0',
+				loglevel: uci_get('@global[0]', 'loglevel') ?? 'warn',
+				socks_listen: uci_get('@global[0]', 'node_socks_bind_local') == '0' ? '0.0.0.0' : '127.0.0.1',
+				socks_port: uci_get('@global[0]', 'node_socks_port'),
+				redir_port: get_new_port(),
+				dns_port: (function() {
+					let cp = trim(sprintf('%s', uci_get('@global[0]', 'dns_listen_port') ?? ''));
+					let n = match(cp, /^\d+$/) ? int(cp) : 0;
+					return (n >= 1 && n <= 65535) ? sprintf('%d', n) : get_new_port();
+				})(),
+				direct_dns_query_strategy: uci_get('@global[0]', 'direct_dns_query_strategy') ?? 'UseIP',
+				remote_dns_protocol: uci_get('@global[0]', 'remote_dns_protocol') ?? 'tcp',
+				remote_dns_detour: uci_get('@global[0]', 'remote_dns_detour') ?? 'remote',
+				remote_dns: uci_get('@global[0]', 'remote_dns') ?? '1.1.1.1:53',
+				remote_dns_doh: uci_get('@global[0]', 'remote_dns_doh') ?? 'https://1.1.1.1/dns-query',
+				remote_dns_client_ip: uci_get('@global[0]', 'remote_dns_client_ip'),
+				remote_dns_query_strategy: uci_get('@global[0]', 'remote_dns_query_strategy') ?? 'UseIPv4',
+				remote_rewrite_ttl: uci_get('@global[0]', 'remote_rewrite_ttl'),
+				remote_fakedns: uci_get('@global[0]', 'remote_fakedns') ?? '0'
+			};
+			L.node[D.flag] = n;
+			D.use = D.flag;
+			if (n.enabled == '1')
+				push(L.node_order, D.flag);
+		}
+	}
+
+	let acl_num = 0;
+	if (uci_get('@global[0]', 'acl_enable') == '1') {
+		uci.foreach(C_CONFIG, 'acl_rule', function(o) {
+			if (o.enabled != '1') return;
+			acl_num++;
+			let a = {
+				flag: o['.name'],
+				remarks: o.remarks,
+				interface: o.interface,
+				sources: o.sources,
+				tcp_no_redir_ports: o.tcp_no_redir_ports,
+				udp_no_redir_ports: o.udp_no_redir_ports,
+				tcp_redir_ports: o.tcp_redir_ports,
+				udp_redir_ports: o.udp_redir_ports,
+				client_proxy: '1',
+				local_proxy: '0',
+				node: o.node
+			};
+			if (o.mode == '0') {
+				a.tcp_no_redir_ports = '1:65535';
+				a.udp_no_redir_ports = '1:65535';
+			} else if (o.mode == '2') {
+				let u = D.use ? L.node[D.use] : null;
+				if (u && u.enabled == '0') {
+					u.enabled = '1';
+					D.local_proxy = '0';
+					D.client_proxy = '0';
+				}
+				a.use = D.use;
+			}
+			if (a.tcp_no_redir_ports == '1:65535' && a.udp_no_redir_ports == '1:65535')
+				a.node = null;
+			if (a.node) {
+				let node = uci_get(a.node);
+				if (node && node['.type'] == 'nodes') {
+					let n = {
+						config: node,
+						enabled: '1',
+						log: o.log ?? '0',
+						loglevel: o.loglevel ?? 'warn',
+						redir_port: get_new_port(),
+						dns_port: get_new_port(),
+						direct_dns_query_strategy: o.direct_dns_query_strategy,
+						remote_dns_protocol: o.remote_dns_protocol,
+						remote_dns_detour: o.remote_dns_detour,
+						remote_dns: o.remote_dns,
+						remote_dns_doh: o.remote_dns_doh,
+						remote_dns_client_ip: o.remote_dns_client_ip,
+						remote_dns_query_strategy: o.remote_dns_query_strategy,
+						remote_rewrite_ttl: o.remote_rewrite_ttl,
+						remote_fakedns: o.remote_fakedns
+					};
+					L.node[a.flag] = n;
+					a.use = a.flag;
+					if (n.enabled == '1')
+						push(L.node_order, a.flag);
+				}
+			}
+			push(L.acl, a);
+		});
+	}
+
+	if (length(keys(D)) > 0)
+		push(L.acl, D);
+
+	VAR.ENABLED_ACLS = acl_num > 0 ? 1 : 0;
+	return L;
+}
+
+function acl_app(l) {
+	if (!l) l = L;
+
+	for (let i = 0; i < length(l.acl); i++) {
+		let v = l.acl[i];
+		let sid = v.flag;
+		let acl_path = TMP_ACL_PATH + '/' + sid;
+		system('mkdir -p ' + sh_quote(acl_path));
+
+		let out = fs.open(acl_path + '/var', 'a');
+		if (out) {
+			for (let k2, v2 in v) {
+				if (type(v2) == 'string')
+					out.write(k2 + '="' + v2 + '"\n');
+			}
+			if (v.use && l.node[v.use]) {
+				let node = l.node[v.use];
+				if (node.config) {
+					out.write('node="' + (node.config['.name'] ?? '') + '"\n');
+					out.write('node_remarks="' + (node.config.remarks ?? '') + '"\n');
+				}
+				out.write('redir_port="' + (node.redir_port ?? '') + '"\n');
+			}
+			out.close();
+		}
+
+		let source_list = 'any';
+		let sources = v.sources;
+		if (type(sources) == 'string')
+			sources = [ sources ];
+		if (type(sources) == 'array' && length(sources) > 0) {
+			let s1 = [];
+			for (let j = 0; j < length(sources); j++) {
+				let w = sources[j];
+				if (!w) continue;
+				if (is_iprange(w)) {
+					push(s1, 'iprange:' + w);
+				} else if (index(w, 'ipset:') == 0) {
+					push(s1, 'ipset:' + w);
+				} else {
+					let kind = ip_or_mac(w);
+					if (kind == 'ip')
+						push(s1, 'ip:' + w);
+					else if (kind == 'mac')
+						push(s1, 'mac:' + w);
+				}
+			}
+			if (length(s1) > 0)
+				source_list = join('\n', s1);
+		}
+		if (length(source_list) > 0) {
+			let s_out = fs.open(acl_path + '/source_list', 'a');
+			if (s_out) {
+				s_out.write(source_list);
+				s_out.close();
+			}
+		}
+	}
+
+	// Generate shell parameter files for each active ACL node
+	for (let i = 0; i < length(l.node_order); i++) {
+		let flag = l.node_order[i];
+		let v = l.node[flag];
+		if (!v || v.enabled != '1') continue;
+
+		let node = v.config;
+		let run_args = [];
+		let config_path = TMP_ACL_PATH + '/' + flag;
+		let config_file = config_path + '.json';
+		let log_file = v.log == '0' ? '/dev/null' : (config_path + '.log');
+		let dns_pair = parse_dns(v.remote_dns);
+		let dns_server = dns_pair[0];
+		let dns_port = dns_pair[1];
+
+		add_args(run_args, 'flag', flag);
+		add_args(run_args, 'node', node['.name']);
+		add_args(run_args, 'redir_port', v.redir_port);
+		add_args(run_args, 'socks_address', v.socks_listen);
+		add_args(run_args, 'socks_port', v.socks_port);
+		add_args(run_args, 'dns_listen_port', v.dns_port);
+		add_args(run_args, 'direct_dns_query_strategy', v.direct_dns_query_strategy);
+		add_args(run_args, 'remote_dns_protocol', v.remote_dns_protocol);
+		add_args(run_args, 'remote_dns_tcp_server', dns_server);
+		add_args(run_args, 'remote_dns_tcp_port', dns_port);
+		add_args(run_args, 'remote_dns_udp_server', dns_server);
+		add_args(run_args, 'remote_dns_udp_port', dns_port);
+		add_args(run_args, 'remote_dns_doh', v.remote_dns_doh);
+		add_args(run_args, 'remote_dns_client_ip', v.remote_dns_client_ip);
+		add_args(run_args, 'remote_dns_detour', v.remote_dns_detour);
+		add_args(run_args, 'remote_dns_query_strategy', v.remote_dns_query_strategy);
+		add_args(run_args, 'remote_fakedns', v.remote_fakedns);
+		add_args(run_args, 'remote_rewrite_ttl', v.remote_rewrite_ttl);
+		add_args(run_args, 'config_file', config_file);
+		add_args(run_args, 'loglevel', v.loglevel);
+		add_args(run_args, 'log_file', log_file);
+
+		let n_out = fs.open(TMP_ACL_PATH + '/acl_node_' + flag, 'a');
+		if (n_out) {
+			n_out.write(join(' ', run_args));
+			n_out.close();
+		}
+	}
+
+	for (let k, v in VAR)
+		set_cache_var(k, v);
+}
+
+let acls = init_acl();
+acl_app(acls);
+print(sprintf('%J\n', acls));

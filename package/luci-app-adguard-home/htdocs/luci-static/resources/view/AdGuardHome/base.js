@@ -26,20 +26,20 @@ async function getCoreInfo() {
 	var missing = [];
 	var configExists = await common.fileExists(configpath);
 	if (!configExists)
-		missing.push(_('no config'));
+		missing.push('没有配置文件');
 
 	var binExists = await common.fileExists(binpath);
 	var version = '';
 
 	if (!binExists) {
-		missing.push(_('no core'));
+		missing.push('没有核心');
 	}
 	else {
 		var out = await common.getVersion(binpath);
 		var m = out.match(/version\s+([^,\n]+)/);
 		version = m ? m[1].trim() : '';
 		if (version === '')
-			version = _('core error');
+			version = '内核异常';
 	}
 
 	var dnsPort = '?';
@@ -87,13 +87,13 @@ var UpdateCore = form.DummyValue.extend({
 			'class': 'btn cbi-button cbi-button-apply',
 			'id': 'apply_update_button',
 			'style': 'margin-right:10px'
-		}, [ _('Update core version') ]);
+		}, [ '更新核心版本' ]);
 
 		var forceBtn = E('button', {
 			'class': 'btn cbi-button cbi-button-apply',
 			'id': 'apply_forceupdate_button',
 			'style': 'display:none'
-		}, [ _('Force update') ]);
+		}, [ '强制更新核心' ]);
 
 		var ta = E('textarea', {
 			'id': 'cbid.logview.1.conf',
@@ -111,7 +111,7 @@ var UpdateCore = form.DummyValue.extend({
 		});
 
 		var logView = E('div', { 'id': 'logview', 'style': 'display:none' }, [
-			reverseCb, _('reverse'), ta
+			reverseCb, '逆序', ta
 		]);
 
 		reverseCb.addEventListener('click', function() {
@@ -134,7 +134,7 @@ var UpdateCore = form.DummyValue.extend({
 			}).catch(function() {}).then(function() {
 				updateBtn.disabled = false;
 				return common.fileExists(FILES.updateFailed).then(function(failed) {
-					updateBtn.textContent = failed ? _('Update failed') : _('Updated');
+					updateBtn.textContent = failed ? '更新失败' : '已更新';
 				});
 			});
 		}
@@ -168,7 +168,7 @@ var UpdateCore = form.DummyValue.extend({
 			logPos = 0;
 			ta.value = '';
 			updateBtn.disabled = true;
-			updateBtn.textContent = _('Check...');
+			updateBtn.textContent = '检查中...';
 			forceBtn.style.display = 'inline';
 
 			common.helper([ 'update-start', force ? 'force' : '' ]).catch(function() {});
@@ -186,7 +186,7 @@ var UpdateCore = form.DummyValue.extend({
 		]).then(function(res) {
 			if (res[0] || res[1]) {
 				updateBtn.disabled = true;
-				updateBtn.textContent = _('Check...');
+				updateBtn.textContent = '检查中...';
 				forceBtn.style.display = 'inline';
 				pollCheck();
 			}
@@ -222,7 +222,7 @@ var ChpassValue = form.Value.extend({
 		var btn = E('button', {
 			'class': 'btn cbi-button cbi-button-apply',
 			'type': 'button'
-		}, [ _('Load culculate model') ]);
+		}, [ '载入计算模块' ]);
 
 		btn.addEventListener('click', function(ev) {
 			var b = ev.currentTarget;
@@ -230,12 +230,12 @@ var ChpassValue = form.Value.extend({
 			/* 第一次点击：加载 bcrypt 库，按钮变成“计算” */
 			if (typeof window.TwinBcrypt === 'undefined') {
 				b.disabled = true;
-				b.textContent = _('loading...');
+				b.textContent = '载入中';
 				return loadScript(L.resource('twin-bcrypt.min.js')).then(function() {
-					b.textContent = _('Culculate');
+					b.textContent = '计算';
 					b.disabled = false;
 				}).catch(function() {
-					b.textContent = _('Load culculate model');
+					b.textContent = '载入计算模块';
 					b.disabled = false;
 				});
 			}
@@ -281,7 +281,7 @@ function pathNotDirValidator() {
 			return null;
 		}).then(function(st) {
 			if (st && st.type === 'directory') {
-				var msg = _('Path is a directory:') + ' ' + value;
+				var msg = '路径是一个目录：' + ' ' + value;
 				ui.addNotification(null, E('p', [ msg ]), 'error');
 				throw new Error(msg);
 			}
@@ -300,7 +300,7 @@ function pathNotFileValidator() {
 			return null;
 		}).then(function(st) {
 			if (st && st.type === 'file') {
-				var msg = _('Path is a file:') + ' ' + value;
+				var msg = '路径是一个文件：' + ' ' + value;
 				ui.addNotification(null, E('p', [ msg ]), 'error');
 				throw new Error(msg);
 			}
@@ -325,11 +325,11 @@ return view.extend({
 	render: function(info) {
 		var m, s, o;
 
-		m = new form.Map('AdGuardHome', _('AdGuard Home'),
-			_('Free and open source, powerful network-wide ads & trackers blocking DNS server.'));
+		m = new form.Map('AdGuardHome', 'AdGuard Home',
+			'全网络广告和跟踪程序拦截 DNS 服务器，默认账号和密码均为：admin');
 
 		/* ---- 状态横幅 ---- */
-		var statusP = E('p', { 'id': 'AdGuardHome_status' }, E('em', _('Collecting data...')));
+		var statusP = E('p', { 'id': 'AdGuardHome_status' }, E('em', '获取数据中...'));
 
 		function buildStatus(running, redirected) {
 			if (running) {
@@ -337,21 +337,21 @@ return view.extend({
 					window.location.hostname + ':' + info.httpport;
 
 				return E([
-					E('em', [ E('b', { 'style': 'color:green' }, 'AdGuardHome ' + _('RUNNING')) ]),
+					E('em', [ E('b', { 'style': 'color:green' }, 'AdGuardHome ' + '运行中') ]),
 					E('em', [ ' ', E('b', { 'style': redirected ? 'color:green' : 'color:red' },
-						redirected ? _('Redirected') : _('Not redirect')), ' ' ]),
+						redirected ? '已重定向' : '未重定向'), ' ' ]),
 					E('input', {
 						'class': 'cbi-button cbi-button-reload',
 						'type': 'button',
-						'value': '  ' + _('Open Web Interface'),
+						'value': '  ' + '打开网页界面',
 						'click': function() { window.open(url); }
 					})
 				]);
 			}
 
 			return E([
-				E('em', [ E('b', { 'style': 'color:red' }, 'AdGuardHome ' + _('NOT RUNNING')) ]),
-				E('em', [ E('b', { 'style': 'color:red' }, _('Not redirect')) ])
+				E('em', [ E('b', { 'style': 'color:red' }, 'AdGuardHome ' + '未运行') ]),
+				E('em', [ E('b', { 'style': 'color:red' }, '未重定向') ])
 			]);
 		}
 
@@ -392,108 +392,108 @@ return view.extend({
 
 		/* ---- 表单 ---- */
 		s = m.section(form.NamedSection, 'AdGuardHome', 'AdGuardHome');
-		s.tab('basic', _('Main Config'));
-		s.tab('core', _('Core Config'));
-		s.tab('other', _('Other Config'));
+		s.tab('basic', '主要设置');
+		s.tab('core', '内核设置');
+		s.tab('other', '其它设置');
 
 		/* 主要设置 */
-		o = s.taboption('basic', form.Flag, 'enabled', _('Enable'));
+		o = s.taboption('basic', form.Flag, 'enabled', '启用');
 		o.default = '0';
 		o.rmempty = false;
 
-		o = s.taboption('basic', form.Flag, 'waitonboot', _('Start up only when the network is normal'));
+		o = s.taboption('basic', form.Flag, 'waitonboot', '开机网络正常才启动');
 		o.default = '1';
 		o.rmempty = false;
 
-		o = s.taboption('basic', form.Value, 'httpport', _('Browser management port'));
+		o = s.taboption('basic', form.Value, 'httpport', '网页管理端口');
 		o.placeholder = '3000';
 		o.default = '3000';
 		o.datatype = 'port';
 		o.rmempty = false;
 
-		o = s.taboption('basic', form.ListValue, 'core_version', _('Core Version'));
-		o.value('latest', _('Latest Version'));
-		o.value('beta', _('Beta Version'));
+		o = s.taboption('basic', form.ListValue, 'core_version', '核心版本');
+		o.value('latest', '最新版');
+		o.value('beta', '测试版');
 		o.default = 'latest';
 
-		o = s.taboption('basic', UpdateCore, 'restart', _('Upgrade Core'));
+		o = s.taboption('basic', UpdateCore, 'restart', '更新核心');
 		o.rmempty = true;
 		o.write = function() {};
 		o.remove = function() {};
-		o.description = _('Current core version:') +
+		o.description = '当前核心版本:' +
 			'<strong><font id="updateversion" color="green">' + info.versionStr + '</font></strong>';
 
-		o = s.taboption('basic', form.ListValue, 'redirect', _('Redirect mode'));
-		o.value('none', _('none'));
-		o.value('dnsmasq-upstream', _('Run as dnsmasq upstream server'));
-		o.value('redirect', _('Redirect 53 port to AdGuardHome'));
-		o.value('exchange', _('Use port 53 replace dnsmasq'));
+		o = s.taboption('basic', form.ListValue, 'redirect', '重定向模式');
+		o.value('none', '无');
+		o.value('dnsmasq-upstream', '作为 dnsmasq 的上游服务器');
+		o.value('redirect', '重定向 53 端口到 AdGuardHome');
+		o.value('exchange', '使用 53 端口替换 dnsmasq');
 		o.default = 'none';
 		o.rmempty = true;
 
-		o = s.taboption('basic', ChpassValue, 'hashpass', _('Change management password'),
-			_('Enter the new password, click "Load culculate model" then "Culculate", finally save/apply'));
+		o = s.taboption('basic', ChpassValue, 'hashpass', '更改登录密码',
+			'输入新密码，点『载入计算模块』，再点『计算』，最后保存并应用');
 		o.default = '';
 		o.datatype = 'string';
 		o.rmempty = true;
 
 		/* 内核设置 */
-		o = s.taboption('core', form.Value, 'binpath', _('Bin Path'),
-			_('AdGuardHome Bin path if no bin will auto download'));
+		o = s.taboption('core', form.Value, 'binpath', '执行文件路径',
+			'AdGuardHome 执行文件路径 如果没有执行文件将自动下载');
 		o.default = '/usr/bin/AdGuardHome';
 		o.datatype = 'string';
 		o.rmempty = false;
 		o.write = pathNotDirValidator();
 
-		o = s.taboption('core', form.ListValue, 'upxflag', _('use upx to compress bin after download'),
-			_('bin use less space,but may have compatibility issues'));
-		o.value('', _('none'));
-		o.value('-1', _('compress faster'));
-		o.value('-9', _('compress better'));
-		o.value('--best', _('compress best(can be slow for big files)'));
-		o.value('--brute', _('try all available compression methods & filters [slow]'));
-		o.value('--ultra-brute', _('try even more compression variants [very slow]'));
+		o = s.taboption('core', form.ListValue, 'upxflag', '下载后使用 upx 压缩执行文件',
+			'减小执行文件空间占用，但是可能压缩后有兼容性问题');
+		o.value('', '无');
+		o.value('-1', '快速压缩');
+		o.value('-9', '更好的压缩');
+		o.value('--best', '最好的压缩(大文件可能慢)');
+		o.value('--brute', '尝试所有可能的压缩方法和过滤器[慢]');
+		o.value('--ultra-brute', '尝试更多变体压缩手段[很慢]');
 		o.default = '';
 		o.rmempty = true;
 
-		o = s.taboption('core', form.Value, 'configpath', _('Config Path'), _('AdGuardHome config path'));
+		o = s.taboption('core', form.Value, 'configpath', '配置文件路径', 'AdGuardHome 配置文件路径');
 		o.default = '/etc/AdGuardHome.yaml';
 		o.datatype = 'string';
 		o.rmempty = false;
 		o.write = pathNotDirValidator();
 
-		o = s.taboption('core', form.Value, 'workdir', _('Work dir'),
-			_('AdGuardHome work dir include rules,audit log and database'));
+		o = s.taboption('core', form.Value, 'workdir', '工作目录',
+			'AdGuardHome 工作目录包含规则，审计日志和数据库');
 		o.default = '/etc/AdGuardHome';
 		o.datatype = 'string';
 		o.rmempty = false;
 		o.write = pathNotFileValidator();
 
-		o = s.taboption('core', form.Value, 'logfile', _('Runtime log file'),
-			_('AdGuardHome runtime log file; \'syslog\' writes to system log; empty disables logging'));
+		o = s.taboption('core', form.Value, 'logfile', '运行日志路径',
+			'AdGuardHome 运行日志文件；填 syslog 写入系统日志；留空则不记录日志');
 		o.datatype = 'string';
 		o.rmempty = true;
 		o.write = pathNotDirValidator();
 
 		/* 其它设置 */
-		o = s.taboption('other', form.DynamicList, 'upprotect', _('Keep files when system upgrade'));
-		o.value('$binpath', _('core bin'));
-		o.value('$configpath', _('config file'));
-		o.value('$logfile', _('log file'));
-		o.value('$workdir/data/sessions.db', _('sessions.db'));
-		o.value('$workdir/data/stats.db', _('stats.db'));
-		o.value('$workdir/data/querylog.json', _('querylog.json'));
-		o.value('$workdir/data/filters', _('filters'));
+		o = s.taboption('other', form.DynamicList, 'upprotect', '系统升级时保留文件');
+		o.value('$binpath', '核心执行文件');
+		o.value('$configpath', '配置文件');
+		o.value('$logfile', '日志文件');
+		o.value('$workdir/data/sessions.db', 'sessions.db');
+		o.value('$workdir/data/stats.db', 'stats.db');
+		o.value('$workdir/data/querylog.json', '审计日志.json');
+		o.value('$workdir/data/filters', '过滤器');
 		o.rmempty = true;
 
 		var backupfile = s.taboption('other', form.DynamicList, 'backupfile',
-			_('Backup workdir files when shutdown'), _('Will be restore when workdir/data is empty'));
+			'在关机时备份工作目录文件', '在工作目录/data 为空的时候恢复');
 		backupfile.value('filters', 'filters');
 		backupfile.value('stats.db', 'stats.db');
 		backupfile.value('querylog.json', 'querylog.json');
 		backupfile.value('sessions.db', 'sessions.db');
 
-		var backupwdpath = s.taboption('other', form.Value, 'backupwdpath', _('Backup workdir path'));
+		var backupwdpath = s.taboption('other', form.Value, 'backupwdpath', '工作目录备份路径');
 		backupwdpath.default = '/etc/AdGuardHome';
 		backupwdpath.datatype = 'string';
 		backupwdpath.rmempty = false;
@@ -513,9 +513,9 @@ return view.extend({
 			}
 		}).catch(function() {});
 
-		o = s.taboption('other', form.DynamicList, 'crontab', _('Crontab task'),
-			_('Please change time and args in crontab'));
-		o.value('autohost', _('Auto update ipv6 hosts and restart AdGuardHome'));
+		o = s.taboption('other', form.DynamicList, 'crontab', '计划任务',
+			'请在计划任务中修改时间和参数');
+		o.value('autohost', '自动更新 ipv6 主机并重启 AdGuardHome');
 
 		return m.render().then(function(node) {
 			/* 状态横幅放在标题/说明之后、表单之前 */

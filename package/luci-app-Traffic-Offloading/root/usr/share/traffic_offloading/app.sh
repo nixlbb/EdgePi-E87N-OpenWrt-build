@@ -213,7 +213,7 @@ run_socks() {
 		error_msg="$(i18n "For some reason, the configuration for this Socks service has been lost, and its startup has been aborted!")"
 	fi
 
-	if [ "$type" == "sing-box" ] || [ "$type" == "xray" ]; then
+	if [ "$type" == "xray" ]; then
 		local protocol=$(config_n_get $node protocol)
 		if [ "$protocol" == "_balancing" ] || [ "$protocol" == "_shunt" ] || [ "$protocol" == "_iface" ] || [ "$protocol" == "_urltest" ]; then
 			unset error_msg
@@ -265,7 +265,7 @@ run_socks() {
 	esac
 
 	# http to socks
-	[ -z "$http_flag" ] && [ "$http_port" != "0" ] && [ -n "$http_config_file" ] && [ "$type" != "sing-box" ] && [ "$type" != "xray" ] && [ "$type" != "socks" ] && {
+	[ -z "$http_flag" ] && [ "$http_port" != "0" ] && [ -n "$http_config_file" ] && [ "$type" != "xray" ] && [ "$type" != "socks" ] && {
 		json_init
 		json_add_string "local_http_port" "${http_port}"
 		json_add_string "server_proto" "socks"
@@ -287,7 +287,7 @@ run_socks() {
 	}
 	unset http_flag
 
-	[ -z "$no_run" ] && [ "${server_host}" != "127.0.0.1" ] && [ "$type" != "sing-box" ] && [ "$type" != "xray" ] && echo "${node}" >> $TMP_PATH/direct_node_list
+	[ -z "$no_run" ] && [ "${server_host}" != "127.0.0.1" ] && [ "$type" != "xray" ] && echo "${node}" >> $TMP_PATH/direct_node_list
 }
 
 socks_node_switch() {
@@ -473,7 +473,7 @@ start_haproxy() {
 	[ "$(config_n_get @global_haproxy[0] balancing_enable 0)" != "1" ] && return
 	haproxy_path=$TMP_PATH/haproxy
 	haproxy_conf="config.cfg"
-	lua $APP_PATH/haproxy.lua -path ${haproxy_path} -conf ${haproxy_conf}
+	ucode $APP_PATH/haproxy.uc -path ${haproxy_path} -conf ${haproxy_conf}
 	ln_run 0 "$(first_type haproxy)" haproxy "/dev/null" -f "${haproxy_path}/${haproxy_conf}"
 }
 
@@ -506,44 +506,9 @@ run_copy_dnsmasq() {
 }
 
 run_ipset_dns_server() {
-	if false; then # Xray DNS only
-		run_ipset_chinadns_ng $@
-	else
-		run_ipset_dnsmasq $@
-	fi
+	run_ipset_dnsmasq $@
 }
 
-run_ipset_chinadns_ng() {
-	local listen_port proto server_dns ipset nftset config_file
-	eval_set_val $@
-	[ ! -s "$TMP_ACL_PATH/vpslist" ] && {
-		node_servers=$(uci show "${CONFIG}" | grep -E "(.address=|.download_address=)" | cut -d "'" -f 2)
-		hosts_foreach "node_servers" host_from_url | grep '[a-zA-Z]$' | sort -u | grep -v "engage.cloudflareclient.com" > $TMP_ACL_PATH/vpslist
-	}
-
-	[ -n "${ipset}" ] && {
-		set_names=$ipset
-		vps_set_names="toff_vps,toff_vps6"
-	}
-	[ -n "${nftset}" ] && {
-		set_names=$(echo ${nftset} | awk -F, '{printf "%s,%s", substr($1,3), substr($2,3)}' | sed 's/#/@/g')
-		vps_set_names="inet@traffic_offloading@toff_vps,inet@traffic_offloading@toff_vps6"
-	}
-	cat <<-EOF > $config_file
-		bind-addr 127.0.0.1
-		bind-port ${listen_port}
-		china-dns ${proto}://${server_dns}
-		trust-dns ${proto}://${server_dns}
-		filter-qtype 65
-		add-tagchn-ip ${set_names}
-		default-tag chn
-		group vpslist
-		group-dnl $TMP_ACL_PATH/vpslist
-		group-upstream ${proto}://${server_dns}
-		group-ipset ${vps_set_names}
-	EOF
-	ln_run 0 "$(first_type chinadns-ng)" "chinadns-ng" "/dev/null" -C $config_file -v
-}
 
 run_ipset_dnsmasq() {
 	local listen_port server_dns ipset nftset cache_size dns_forward_max config_file
@@ -655,7 +620,7 @@ start() {
 	USE_TABLES=""
 	check_run_environment
 	[ -n "$USE_TABLES" ] && {
-		ACL_JSON=$(lua $APP_PATH/app_acl.lua)
+		ACL_JSON=$(ucode $APP_PATH/app_acl.uc)
 		[ ! -f ${TMP_ACL_PATH}/acl_node_acl_default ] && ENABLED_DEFAULT_ACL=0
 		local acl_node_num=$(jsonfilter -s "${ACL_JSON}" -e '$.node_order[*]' | wc -l)
 

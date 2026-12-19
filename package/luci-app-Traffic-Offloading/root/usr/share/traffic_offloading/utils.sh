@@ -90,7 +90,7 @@ echolog_date() {
 }
 
 i18n() {
-	echo "$(lua ${APP_PATH}/i18n.lua "$@")"
+	echo "$(ucode ${APP_PATH}/i18n.uc "$@")"
 }
 
 log() {

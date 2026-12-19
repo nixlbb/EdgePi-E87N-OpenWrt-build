@@ -93,7 +93,7 @@ return view.extend({
 			isLogReverse = !isLogReverse;
 		});
 
-		var headerNodes = [ reverseCb, _('reverse') ];
+		var headerNodes = [ reverseCb, '逆序' ];
 
 		if (timereplace) {
 			var localCb = E('input', {
@@ -112,10 +112,10 @@ return view.extend({
 					isLocalTime = true;
 				}
 			});
-			headerNodes.push(localCb, _('localtime'));
+			headerNodes.push(localCb, '本地时间');
 		}
 
-		var delBtn = E('button', { 'class': 'btn cbi-button cbi-button-reset' }, [ _('dellog') ]);
+		var delBtn = E('button', { 'class': 'btn cbi-button cbi-button-reset' }, [ '删除日志' ]);
 		delBtn.addEventListener('click', function(ev) {
 			ev.preventDefault();
 			var target = (logfile === 'syslog') ? '/tmp/AdGuardHometmp.log' : logfile;
@@ -125,7 +125,7 @@ return view.extend({
 			}).catch(function() {});
 		});
 
-		var dlBtn = E('button', { 'class': 'btn cbi-button' }, [ _('download log') ]);
+		var dlBtn = E('button', { 'class': 'btn cbi-button' }, [ '下载日志' ]);
 		dlBtn.addEventListener('click', function(ev) {
 			ev.preventDefault();
 			var dt = new Date();
@@ -207,7 +207,7 @@ return view.extend({
 			poll.add(L.bind(pollOnce, this), 3);
 		}
 		else {
-			ta.value = _('Please add log path in config to enable log');
+			ta.value = '请在设置里填写日志路径以启用日志';
 		}
 
 		return E('fieldset', { 'class': 'cbi-section' }, nodes);
